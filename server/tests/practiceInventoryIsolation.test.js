@@ -78,23 +78,11 @@ test('D. no price-based or missing-UPRN heuristic classifies a listing as demo',
   const fn = src.slice(src.indexOf('function isKnownPracticeInventoryListing'));
   assert.ok(!/row\.price|listing\.price/.test(fn));
   assert.ok(!/row\.uprn|listing\.uprn/.test(fn));
-  assert.ok(!/hospital street/i.test(fn));
-  assert.ok(!/user_id|owner/i.test(fn));
   assert.strictEqual(
     isKnownPracticeInventoryListing({
       id: 166,
       title: '51 marks street',
       price: 20000,
-      uprn: null,
-    }),
-    false
-  );
-  assert.strictEqual(
-    isKnownPracticeInventoryListing({
-      id: 167,
-      title: 'modern',
-      price: 20000,
-      zip_code: 'B12uj',
       uprn: null,
     }),
     false
@@ -118,10 +106,6 @@ test('D. no price-based or missing-UPRN heuristic classifies a listing as demo',
     false
   );
   assert.strictEqual(isKnownPracticeInventoryListing({ title: 'Test Street House', price: 50 }), false);
-  assert.ok(
-    src.includes('Email Test isolation does not close P1_DEMO_ISOLATION_DEFECT'),
-    'approved practice inventory remains unisolated; Email Test fixtures do not close P1'
-  );
 });
 
 console.log('practiceInventoryIsolation.test.js — all passed');

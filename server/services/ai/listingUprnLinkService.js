@@ -1,17 +1,12 @@
 /**
  * Link resolved UPRN / external subjects to matching approved marketplace listings.
  *
- * Authoritative automatic linkage requires a matching real UPRN on the listing
- * (`property_identities.uprn` via `uprn_identity`, or a `subject_link` that
- * independently carries that same listing UPRN).
+ * Authoritative automatic linkage requires a matching real UPRN
+ * (`uprn_identity` or `subject_link`).
  *
  * `postcode_address` is discovery/presentation context only. It must not persist
  * intelligence_subjects.property_id and must not overlay listing facts onto an
- * external UPRN subject. Street / PAON / missing-SAON / fuzzy matches never
- * become subject evidence.
- *
- * Historical intelligence_subjects.property_id is not proof of identity. A
- * stale FK without a matching listing UPRN must fail safe (no overlay).
+ * external UPRN subject.
  */
 
 const pool = require('../../models/db');
@@ -140,7 +135,7 @@ function selectAuthoritativeLinkForSubject(subject, match) {
 }
 
 async function findMatchingMarketplaceListing({ uprn, postcode, normalizedAddress } = {}) {
-  const uprnStr = uprn ? String(uprn) : null;
+  const uprnStr = normalizeUprn(uprn);
   const pc = normalisePostcode(postcode);
 
   if (uprnStr) {
@@ -152,11 +147,12 @@ async function findMatchingMarketplaceListing({ uprn, postcode, normalizedAddres
       [uprnStr]
     );
     if (byIdentity.rows[0]) {
+      const listingUprn = await getListingUprn(byIdentity.rows[0].id);
       return {
         matchMethod: 'uprn_identity',
-        confidence: 'high',
+        confidence: listingUprn && listingUprn === uprnStr ? 'high' : 'low',
         listing: byIdentity.rows[0],
-        listingUprn: uprnStr,
+        listingUprn,
       };
     }
 
@@ -251,7 +247,7 @@ async function linkSubjectToMarketplaceListing({ uprn, postcode, normalizedAddre
 
 async function resolveAuthoritativeLinkedListing(subject) {
   if (!subject?.uprn) {
-    return { linked: false, listing: null, matchMethod: null, listingUprn: null };
+    return { linked: false, listing: null, matchMethod: null };
   }
   const match = await findMatchingMarketplaceListing({ uprn: subject.uprn });
   return selectAuthoritativeLinkForSubject(subject, match);
@@ -270,8 +266,6 @@ async function getListingSummaryById(propertyId) {
 module.exports = {
   AUTHORITATIVE_LISTING_LINK_METHODS,
   isAuthoritativeListingLinkMethod,
-  normalizeUprn,
-  getListingUprn,
   canOverlayMarketplaceListingOnExternalSubject,
   overlayListingOntoExternalSubjectProperty,
   authorizeMarketplaceListingLink,

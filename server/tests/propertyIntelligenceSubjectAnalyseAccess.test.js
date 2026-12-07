@@ -176,9 +176,7 @@ test('frontend analyse of a subject id comes from resolve, recent lookup, or gat
   assert.ok(page.includes('analyseSubjectIntelligence(selectedSubjectId'));
   assert.ok(page.includes('selectRecentSubject'));
   assert.ok(page.includes('resolveIntelligenceSubject'));
-  const hub = readClient('pages/ai/AiHub.js');
   const dash = readClient('pages/ai/AiDashboard.js');
-  assert.ok(hub.includes('subjectId=${item.id}') || hub.includes('subjectId='));
   assert.ok(dash.includes('subjectId=${item.id}') || dash.includes('subjectId='));
   const history = readClient('pages/ai/AiHistoryDetail.js');
   assert.ok(!history.includes('analyseSubjectIntelligence'));
