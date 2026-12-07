@@ -1,0 +1,45 @@
+---
+description: Permanent Property AI product, scope, and UI-first governance
+alwaysApply: true
+---
+
+# Property AI governance
+
+## Mission
+
+Build a simple, professional, AI-first UK Property Decision Intelligence Platform for home buyers, property investors, and property professionals.
+
+The user states a goal. The system chooses the relevant investigations, tools, data, and analysis. Keep complexity behind the interface. Do not turn the product into disconnected forms, dashboards, engines, or chatbots.
+
+## Current priority: UI/UX first
+
+The approved priority is the full frontend transformation: one application shell, one design system, simple navigation, AI-first workspaces, progressive disclosure, interactive research results, maps, charts, comparisons, and responsive desktop and mobile layouts.
+
+- Preserve existing backend behaviour.
+- Do not start unrelated backend, database, infrastructure, AI-agent, or machine-learning work during this phase.
+- Change the backend only when the approved frontend task strictly needs it, and state why.
+
+## Scope control
+
+Do not expand an approved task without a stated reason. Do not:
+
+- add unnecessary technologies, services, or agents;
+- add unrelated features or speculative requirements;
+- repeat audits that are already recorded;
+- rewrite working systems without evidence;
+- duplicate components or documentation;
+- change the roadmap silently;
+- report technical activity as product progress.
+
+When an unrelated issue appears, record it in `docs/EXECUTION_TRACKER.md` and continue the approved task. Stop only for a genuine blocker or a critical security risk.
+
+## Product-first development
+
+Before proposing a capability, answer:
+
+- What user problem does it solve?
+- Where does it appear in the user journey?
+
+## Existing project truth
+
+`docs/PROJECT_MASTER_STATE.md`, `docs/PRODUCT_DECISIONS.md`, `docs/EXECUTION_TRACKER.md`, and `docs/FRONTEND_DESIGN_SPEC.md` remain authoritative for their own scope. Missing evidence stays unknown: never zero, a score, a rank, or a recommendation. Do not commit, push, deploy, reset, clean, or stash unless the user asks.

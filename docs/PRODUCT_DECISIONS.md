@@ -1,6 +1,6 @@
 # Property App — Product Decisions
 
-Last updated: 2026-10-23
+Last updated: 2026-12-06
 Branch context: `temp-branch`
 
 This file records durable product and architecture decisions and, importantly, why they were made. It is not a feature backlog. Code remains the implementation truth; `docs/PROJECT_MASTER_STATE.md` records current roadmap/status.
@@ -338,4 +338,40 @@ Phase 3H showed most Brownfield providers carry a supported LAD code, and a mate
 **Consequence**
 
 Do not name the record metric `siteCount`. Do not force non-LAD providers into a LAD. Do not add PostGIS, scores, rankings, or area-profile wiring in the same step as this producer.
+
+---
+
+## Decision 020 — AI Investor landing page and future investor capabilities
+
+**Decision**
+
+`/ai-services` is the single AI Investor landing page. It shows five entry points and nothing else: Find Property with AI, Discover Opportunities, Compare Strategies, Analyse Property, and Start Property Business. It is not a chatbot, and it shows no questionnaires, forms, charts, maps, statistics, listings, or scores. Analyse Property opens the existing exact-property workspace. A capability that is not built opens a short page that says so.
+
+**Future capability definitions**
+
+These are product definitions, not approved build work. No engine is implemented for them yet.
+
+- **Find Property with AI.** A conversational property search workspace. Users describe requirements in plain language. AI turns them into validated search criteria, retrieves matching properties from authorised data sources, and explains each match. It never invents listings.
+- **Discover Opportunities.** An investment discovery workspace. It investigates locations, market conditions, and opportunities against the user's capital, objectives, constraints, and verified evidence.
+- **Compare Strategies.** A future Strategy Intelligence Engine. It must:
+  - keep an extensible taxonomy of residential investment strategies;
+  - understand strategies users propose, including combinations;
+  - compare relevant strategies on consistent financial assumptions;
+  - evaluate capital, financing, cash flow, costs, liquidity, operational complexity, and risk;
+  - use verified market data and deterministic financial calculations, with statistical analysis and scenario modelling where appropriate;
+  - use AI to explain findings, identify weaknesses, suggest alternatives, and challenge unrealistic assumptions;
+  - separate historical evidence from projections, and state missing data and uncertainty;
+  - avoid unsupported rankings, guaranteed returns, and unverified personal recommendations.
+
+  Implementation must include sensitivity analysis, independent validation, regulatory review where relevant, and continuous red-team testing.
+- **Analyse Property.** The exact-property investigation workspace, using existing property intelligence wherever it is available.
+- **Start Property Business.** An exploration workspace for residential property business models, subject to commercial, legal, and operational feasibility.
+
+**Why**
+
+Users need a clear first choice without property expertise. Five distinct purposes can grow without a landing-page redesign. Showing an unbuilt capability as working would break Decisions 001, 004, and 009.
+
+**Consequence**
+
+Do not add a sixth card, a chat input, or a simulated result to the landing page. Each of the four unbuilt workspaces needs product-owner approval before it is built.
 
