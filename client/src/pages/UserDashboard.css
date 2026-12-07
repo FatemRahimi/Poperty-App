@@ -972,6 +972,8 @@
   box-shadow: none;
 }
 
+/* input.location-input beats global AddRent input[type=text] (var(--text-primary)) */
+input.location-input,
 .location-input {
   background: transparent;
   border: none;
@@ -982,6 +984,8 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   color: #1e293b;
+  -webkit-text-fill-color: #1e293b;
+  caret-color: #1e293b;
   outline: none;
   transition: all 0.2s ease;
   flex: 1;
@@ -989,13 +993,19 @@
   width: 100%;
 }
 
+input.location-input:focus,
 .location-input:focus {
   background: rgba(102, 126, 234, 0.05);
+  color: #1e293b;
+  -webkit-text-fill-color: #1e293b;
 }
 
+input.location-input::placeholder,
 .location-input::placeholder {
   color: #6b7280;
+  -webkit-text-fill-color: #6b7280;
   font-weight: 400;
+  opacity: 1;
 }
 
 /* Location Suggestions Dropdown */

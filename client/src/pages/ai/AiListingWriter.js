@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaPenFancy, FaMagic } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import CopyBlock from '../../components/ai/CopyBlock';
 import { generateListing } from '../../services/aiService';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const initialForm = {
   address: '',
@@ -24,6 +23,11 @@ const AiListingWriter = () => {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [savedId, setSavedId] = useState(null);
+
+  useAiPageMeta(
+    'Listing Writer',
+    'Generate professional descriptions, SEO titles, social adverts, email copy and key selling points.'
+  );
 
   const onChange = (e) => {
     const { name, value } = e.target;
@@ -60,10 +64,7 @@ const AiListingWriter = () => {
   };
 
   return (
-    <AiWorkspaceLayout
-      title="Listing Writer"
-      subtitle="Generate professional descriptions, SEO titles, social adverts, email copy and key selling points."
-    >
+    <>
         {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
         <div className="ai-grid-2">
@@ -154,7 +155,7 @@ const AiListingWriter = () => {
             )}
           </div>
         </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

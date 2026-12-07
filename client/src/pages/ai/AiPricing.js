@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { FaCrown } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useNavigate } from 'react-router-dom';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import PricingCards from '../../components/ai/PricingCards';
 import { AI_PLANS, fetchSubscription, upgradePlan } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const AiPricing = () => {
   const { isAuthenticated } = useAuth();
@@ -14,6 +12,11 @@ const AiPricing = () => {
   const [selectingPlan, setSelectingPlan] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  useAiPageMeta(
+    'Credits & Pricing',
+    'Free tier for basic analysis. Professional and Agency unlock full intelligence tools.'
+  );
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -42,7 +45,7 @@ const AiPricing = () => {
   };
 
   return (
-    <AiWorkspaceLayout title="Credits & Pricing" subtitle="Free tier for basic analysis. Professional and Agency unlock full intelligence tools.">
+    <>
         {message && <div className="ai-alert ai-alert-info">{message}</div>}
         {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
@@ -61,7 +64,7 @@ const AiPricing = () => {
             <li><strong>Agency (£149/mo)</strong> — Team workspace, agency intelligence, branded reports (Phase 4)</li>
           </ul>
         </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

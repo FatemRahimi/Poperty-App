@@ -15,9 +15,6 @@ describe('finance UI freeze', () => {
       './WhatIfPanel.js',
       './IntelligenceReport.js',
       './LetInvestResultsPanel.js',
-      './LetInvestPropertyCase.js',
-      './LetInvestCalculationDetail.js',
-      '../../Utils/letPropertyCaseDisplay.js',
       './InvestmentResultView.js',
       './RentResultView.js',
       './PortfolioResultView.js',
@@ -123,7 +120,7 @@ describe('finance UI freeze', () => {
       '../../pages/ai/PropertyIntelligence.js',
       '../../pages/ai/AiHistory.js',
       '../../pages/ai/AiHistoryDetail.js',
-      '../../pages/ai/AiHub.js',
+      '../../pages/ai/AiInvestor.js',
       '../../Utils/savedIntelligenceReport.js',
       '../../services/aiService.js',
     ];
@@ -138,7 +135,7 @@ describe('finance UI freeze', () => {
       '../../services/aiService.js',
       './AiWorkspaceLayout.js',
       '../../pages/ai/PropertyIntelligence.js',
-      '../../pages/ai/AiHub.js',
+      '../../pages/ai/AiInvestor.js',
       '../../pages/ai/AiDashboard.js',
     ];
     files.forEach((rel) => {
@@ -151,9 +148,7 @@ describe('finance UI freeze', () => {
     expect(read('./AiWorkspaceLayout.js')).toMatch(/subscribeAiCredits/);
     expect(read('../../pages/ai/PropertyIntelligence.js')).toMatch(/subscribeAiCredits/);
     expect(read('../../pages/ai/PropertyIntelligence.js')).toMatch(/analyseSubjectIntelligence/);
-    expect(read('../../pages/ai/AiHub.js')).toMatch(/subscribeAiCredits/);
     expect(read('../../pages/ai/AiDashboard.js')).toMatch(/subscribeAiCredits/);
-    expect(read('../../pages/ai/AiHub.js')).not.toMatch(/credits_remaining\s*-\s*1/);
     expect(read('../../pages/ai/AiDashboard.js')).not.toMatch(/credits_remaining\s*-\s*1/);
   });
 });

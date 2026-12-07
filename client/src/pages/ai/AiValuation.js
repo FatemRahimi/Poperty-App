@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaChartLine, FaPrint, FaMagic } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import { generateValuation } from '../../services/aiService';
-import '../../components/ai/AiWorkspaceLayout.css';
 import './AiValuation.css';
 
 const initialForm = {
@@ -54,14 +53,16 @@ const AiValuation = () => {
     }
   };
 
+  useAiPageMeta(
+    'Evidence-Based Valuation',
+    'Deterministic market estimate from comparables and postcode statistics — not LLM guesswork.'
+  );
+
   const value = result?.estimatedValue;
   const isDeterministic = result?.engine === 'deterministic-v2';
 
   return (
-    <AiWorkspaceLayout
-      title="Evidence-Based Valuation"
-      subtitle="Deterministic market estimate from comparables and postcode statistics — not LLM guesswork."
-    >
+    <>
       {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
       <div className="ai-val-grid">
@@ -181,7 +182,7 @@ const AiValuation = () => {
           )}
         </div>
       </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

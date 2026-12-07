@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { FaBriefcase } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import PortfolioResultView from '../../components/ai/PortfolioResultView';
 import { analysePortfolio } from '../../services/aiService';
-import '../../components/ai/AiWorkspaceLayout.css';
 import './PortfolioOptimiser.css';
 
 const PortfolioOptimiser = () => {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useAiPageMeta(
+    'Portfolio Optimiser',
+    'Aggregate view of your listings — value, yield, diversification, risks and recommended actions.'
+  );
 
   const runAnalysis = async () => {
     setLoading(true);
@@ -25,10 +29,7 @@ const PortfolioOptimiser = () => {
   };
 
   return (
-    <AiWorkspaceLayout
-      title="Portfolio Optimiser"
-      subtitle="Aggregate view of your listings — value, yield, diversification, risks and recommended actions."
-    >
+    <>
       {!report && (
         <div className="po-intro ai-panel">
           <FaBriefcase className="po-icon" />
@@ -42,7 +43,7 @@ const PortfolioOptimiser = () => {
       {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
       <PortfolioResultView report={report} onReset={() => setReport(null)} />
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

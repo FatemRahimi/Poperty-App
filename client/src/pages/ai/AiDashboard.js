@@ -7,10 +7,9 @@ import {
   FaHistory,
   FaGlobeEurope,
 } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import { fetchDashboard, fetchIntelligenceOverview } from '../../services/aiService';
 import { displayAiCredits, subscribeAiCredits } from '../../services/aiCreditState';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const typeLabel = {
   listing_writer: 'Listing Writer',
@@ -55,11 +54,13 @@ const AiDashboard = () => {
     };
   }, []);
 
+  useAiPageMeta(
+    'Activity overview',
+    'Credits, usage history and portfolio signals at a glance.'
+  );
+
   return (
-    <AiWorkspaceLayout
-      title="Activity overview"
-      subtitle="Credits, usage history and portfolio signals at a glance."
-    >
+    <>
         {loading && (
           <div className="ai-loading"><span className="ai-spinner" /> Loading dashboard…</div>
         )}
@@ -170,7 +171,7 @@ const AiDashboard = () => {
             </section>
           </>
         )}
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

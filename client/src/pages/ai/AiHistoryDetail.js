@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import CopyBlock from '../../components/ai/CopyBlock';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import IntelligenceReport from '../../components/ai/IntelligenceReport';
 import InvestmentResultView from '../../components/ai/InvestmentResultView';
 import RentResultView from '../../components/ai/RentResultView';
 import PortfolioResultView from '../../components/ai/PortfolioResultView';
 import { fetchHistoryItem, deleteHistoryItem } from '../../services/aiService';
 import { savedIntelligenceReportFromRow } from '../../Utils/savedIntelligenceReport';
-import '../../components/ai/AiWorkspaceLayout.css';
 import '../../components/ai/IntelligenceReport.css';
 import './AiValuation.css';
 import './PortfolioOptimiser.css';
@@ -18,6 +17,11 @@ const AiHistoryDetail = () => {
   const [item, setItem] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+
+  useAiPageMeta(
+    'Saved AI result',
+    item ? `${item.request_type} · ${new Date(item.created_at).toLocaleString()}` : 'Loading…'
+  );
 
   useEffect(() => {
     fetchHistoryItem(id)
@@ -36,7 +40,7 @@ const AiHistoryDetail = () => {
     item?.request_type === 'property_intelligence' ? savedIntelligenceReportFromRow(item) : null;
 
   return (
-    <AiWorkspaceLayout title="Saved AI result" subtitle={item ? `${item.request_type} · ${new Date(item.created_at).toLocaleString()}` : 'Loading…'}>
+    <>
       <div className="ai-history-detail-actions">
         <Link to="/ai-services/history" className="ai-btn ai-btn-ghost">← History</Link>
         {item && (
@@ -146,7 +150,7 @@ const AiHistoryDetail = () => {
           </div>
         </>
       )}
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

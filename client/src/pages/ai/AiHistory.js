@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaHistory } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import { fetchHistory } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const typeLabels = {
   listing_writer: 'Listing Writer',
@@ -21,6 +20,11 @@ const AiHistory = () => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  useAiPageMeta(
+    'Analysis history',
+    'Every analysis saved with input snapshot, results and timestamp.'
+  );
+
   useEffect(() => {
     if (!isAuthenticated) {
       setLoading(false);
@@ -32,7 +36,7 @@ const AiHistory = () => {
   }, [isAuthenticated]);
 
   return (
-    <AiWorkspaceLayout title="Analysis history" subtitle="Every analysis saved with input snapshot, results and timestamp.">
+    <>
       {!isAuthenticated && (
         <div className="ai-empty-state">
           <FaHistory className="ai-empty-state-icon" />
@@ -70,7 +74,7 @@ const AiHistory = () => {
           </table>
         </div>
       )}
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

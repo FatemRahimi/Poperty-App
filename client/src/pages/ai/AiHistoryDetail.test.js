@@ -18,12 +18,16 @@ jest.mock('../../services/aiService', () => ({
   fetchSubscription: jest.fn(),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 function renderDetail(id = '9') {
   return render(

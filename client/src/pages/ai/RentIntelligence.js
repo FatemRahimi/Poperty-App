@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import RentResultView from '../../components/ai/RentResultView';
 import { analyseRent } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const RentIntelligence = () => {
   const { isAuthenticated } = useAuth();
@@ -19,6 +18,13 @@ const RentIntelligence = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+
+  useAiPageMeta(
+    'AI Rent Intelligence',
+    isAuthenticated
+      ? 'Estimate rental range using weighted comparable analysis from properties in this application — not external market feeds.'
+      : 'Comparable-based rental estimates from internal application data.'
+  );
 
   const onChange = (e) => {
     const { name, value } = e.target;
@@ -48,20 +54,15 @@ const RentIntelligence = () => {
 
   if (!isAuthenticated) {
     return (
-      <AiWorkspaceLayout title="AI Rent Intelligence" subtitle="Comparable-based rental estimates from internal application data.">
-        <div className="ai-empty-state">
-          <p>Sign in to analyse rental positioning.</p>
-          <Link to="/login" state={{ from: '/ai-services/rent-intelligence' }} className="ai-btn ai-btn-primary">Sign in</Link>
-        </div>
-      </AiWorkspaceLayout>
+      <div className="ai-empty-state">
+        <p>Sign in to analyse rental positioning.</p>
+        <Link to="/login" state={{ from: '/ai-services/rent-intelligence' }} className="ai-btn ai-btn-primary">Sign in</Link>
+      </div>
     );
   }
 
   return (
-    <AiWorkspaceLayout
-      title="AI Rent Intelligence"
-      subtitle="Estimate rental range using weighted comparable analysis from properties in this application — not external market feeds."
-    >
+    <>
       {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
       <div className="ai-grid-2">
@@ -96,7 +97,7 @@ const RentIntelligence = () => {
           <RentResultView result={result} />
         </div>
       </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

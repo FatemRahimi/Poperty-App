@@ -1,0 +1,17 @@
+:root {
+  --pi-canvas: #f6f7f9;
+  --pi-surface: #ffffff;
+  --pi-ink: #0f172a;
+  --pi-muted: #64748b;
+  --pi-line: #e2e8f0;
+  --pi-accent: #0f766e;
+  --pi-accent-soft: #f0fdfa;
+  --pi-accent-strong: #134e4a;
+  --pi-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --pi-radius: 12px;
+  --pi-topbar: 56px;
+  --pi-sidebar: 240px;
+  --pi-sidebar-collapsed: 76px;
+  --pi-font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --pi-content: 42rem;
+}

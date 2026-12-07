@@ -15,12 +15,16 @@ jest.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 function assessed(extra = {}) {
   return { state: 'assessed', missingInputs: [], ...extra };

@@ -128,12 +128,25 @@
   border-radius: 8px;
   font-size: 0.95rem;
   transition: border-color 0.3s ease;
+  color: #1e293b;
+  -webkit-text-fill-color: #1e293b;
+  caret-color: #1e293b;
+  background-color: #ffffff;
+}
+
+.filter-group input::placeholder {
+  color: #6b7280;
+  -webkit-text-fill-color: #6b7280;
+  opacity: 1;
 }
 
 .filter-group input:focus,
 .filter-group select:focus {
   outline: none;
   border-color: #0066cc;
+  color: #1e293b;
+  -webkit-text-fill-color: #1e293b;
+  background-color: #ffffff;
 }
 
 .filter-actions {

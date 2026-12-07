@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import InvestmentResultView from '../../components/ai/InvestmentResultView';
 import { analyseInvestment } from '../../services/aiService';
 import { useAuth } from '../../context/AuthContext';
-import '../../components/ai/AiWorkspaceLayout.css';
 
 const defaultForm = {
   purchasePrice: '',
@@ -36,6 +35,13 @@ const InvestmentAnalyst = () => {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
+  useAiPageMeta(
+    'AI Investment Analyst',
+    isAuthenticated
+      ? 'Numbers-only calculator — not a property-specific intelligence workflow. For a specific UK property, use Property Intelligence.'
+      : 'Transparent quantitative investment analysis with scenarios and sensitivity.'
+  );
+
   const onChange = (e) => {
     const { name, value } = e.target;
     setForm((p) => ({ ...p, [name]: value }));
@@ -61,20 +67,15 @@ const InvestmentAnalyst = () => {
 
   if (!isAuthenticated) {
     return (
-      <AiWorkspaceLayout title="AI Investment Analyst" subtitle="Transparent quantitative investment analysis with scenarios and sensitivity.">
-        <div className="ai-empty-state">
-          <p>Sign in to run investment analysis.</p>
-          <Link to="/login" state={{ from: '/ai-services/investment-analyst' }} className="ai-btn ai-btn-primary">Sign in</Link>
-        </div>
-      </AiWorkspaceLayout>
+      <div className="ai-empty-state">
+        <p>Sign in to run investment analysis.</p>
+        <Link to="/login" state={{ from: '/ai-services/investment-analyst' }} className="ai-btn ai-btn-primary">Sign in</Link>
+      </div>
     );
   }
 
   return (
-    <AiWorkspaceLayout
-      title="AI Investment Analyst"
-      subtitle="Numbers-only calculator — not a property-specific intelligence workflow. For a specific UK property, use Property Intelligence."
-    >
+    <>
       {error && <div className="ai-alert ai-alert-error">{error}</div>}
 
       <div className="ai-grid-2">
@@ -111,7 +112,7 @@ const InvestmentAnalyst = () => {
           )}
         </div>
       </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

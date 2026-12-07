@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaComments, FaPaperPlane } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import { generateBuyerMatch } from '../../services/aiService';
-import '../../components/ai/AiWorkspaceLayout.css';
 import './AiBuyerMatch.css';
 
 const initialForm = {
@@ -76,11 +75,13 @@ const AiBuyerMatch = () => {
     }
   };
 
+  useAiPageMeta(
+    'Buyer Match Assistant',
+    'Conversational search ranked against live listings — budget, location, lifestyle and schools.'
+  );
+
   return (
-    <AiWorkspaceLayout
-      title="Buyer Match Assistant"
-      subtitle="Conversational search ranked against live listings — budget, location, lifestyle and schools."
-    >
+    <>
       {error && <div className="ai-alert ai-alert-error">{error}</div>}
       {savedId && (
         <div className="ai-alert ai-alert-info">
@@ -150,7 +151,7 @@ const AiBuyerMatch = () => {
           ))}
         </div>
       </div>
-    </AiWorkspaceLayout>
+    </>
   );
 };
 

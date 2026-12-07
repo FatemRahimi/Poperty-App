@@ -1,5 +1,6 @@
 import React from "react";
-import { BrowserRouter as Router, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import AiWorkspaceLayout from "./components/ai/AiWorkspaceLayout";
 import Navbar from "./components/Navbar.js";
 import Search from "./pages/Search.js";
 import FindProperty from "./pages/FindProperty";
@@ -26,7 +27,8 @@ import UserDashboard from "./pages/UserDashboard";
 import PropertyView from "./pages/PropertyView";
 import AdvisorProfile from "./pages/AdvisorProfile";
 import AiServicesRedirect from "./pages/ai/AiServicesRedirect";
-import AiHub from "./pages/ai/AiHub";
+import AiInvestor from "./pages/ai/AiInvestor";
+import AiInvestorCapability from "./pages/ai/AiInvestorCapability";
 import AiPricing from "./pages/ai/AiPricing";
 import AiDashboard from "./pages/ai/AiDashboard";
 import AiListingWriter from "./pages/ai/AiListingWriter";
@@ -66,60 +68,64 @@ function Layout() {
                 <Route path="/reset-password/:token" element={<ResetPassword />} />
                 <Route path="/property/:slug" element={<PropertyView />} />
 
-                {/* AI Property Intelligence Platform */}
-                <Route path="/ai-services" element={<AiHub />} />
-                <Route path="/ai-services/home" element={<AiServicesRedirect />} />
-                <Route path="/ai-services/property-intelligence" element={
-                    <ProtectedRoute>
-                        <PropertyIntelligence />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/investment-analyst" element={
-                    <ProtectedRoute>
-                        <InvestmentAnalyst />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/rent-intelligence" element={
-                    <ProtectedRoute>
-                        <RentIntelligence />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/portfolio-optimiser" element={
-                    <ProtectedRoute>
-                        <PortfolioOptimiser />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/pricing" element={<AiPricing />} />
-                <Route path="/ai-services/history" element={
-                    <ProtectedRoute>
-                        <AiHistory />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/dashboard" element={
-                    <ProtectedRoute>
-                        <AiDashboard />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/listing-writer" element={
-                    <ProtectedRoute>
-                        <AiListingWriter />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/valuation" element={
-                    <ProtectedRoute>
-                        <AiValuation />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/buyer-match" element={
-                    <ProtectedRoute>
-                        <AiBuyerMatch />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ai-services/history/:id" element={
-                    <ProtectedRoute>
-                        <AiHistoryDetail />
-                    </ProtectedRoute>
-                } />
+                {/* AI Property Intelligence Platform — single shared workspace shell */}
+                <Route path="/ai-services" element={<AiWorkspaceLayout />}>
+                    <Route index element={<AiInvestor />} />
+                    <Route path="investor" element={<Navigate to="/ai-services" replace />} />
+                    <Route path="investor/:capability" element={<AiInvestorCapability />} />
+                    <Route path="home" element={<AiServicesRedirect />} />
+                    <Route path="property-intelligence" element={
+                        <ProtectedRoute>
+                            <PropertyIntelligence />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="investment-analyst" element={
+                        <ProtectedRoute>
+                            <InvestmentAnalyst />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="rent-intelligence" element={
+                        <ProtectedRoute>
+                            <RentIntelligence />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="portfolio-optimiser" element={
+                        <ProtectedRoute>
+                            <PortfolioOptimiser />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="pricing" element={<AiPricing />} />
+                    <Route path="history" element={
+                        <ProtectedRoute>
+                            <AiHistory />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="dashboard" element={
+                        <ProtectedRoute>
+                            <AiDashboard />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="listing-writer" element={
+                        <ProtectedRoute>
+                            <AiListingWriter />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="valuation" element={
+                        <ProtectedRoute>
+                            <AiValuation />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="buyer-match" element={
+                        <ProtectedRoute>
+                            <AiBuyerMatch />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="history/:id" element={
+                        <ProtectedRoute>
+                            <AiHistoryDetail />
+                        </ProtectedRoute>
+                    } />
+                </Route>
                 
                 {/* Secure Admin Route */}
                 <Route path="/admin-x9k7m2p5q8" element={<AdminLogin />} />
