@@ -37,6 +37,7 @@ const {
   getSubjectPropertyAttributes,
   compareIntelligenceWhatIf,
 } = require('../controllers/intelligenceController');
+const { officialAreaEvidenceHandler } = require('../controllers/officialAreaEvidenceController');
 const {
   handleEvidenceUpload,
   uploadLegalEvidence,
@@ -108,6 +109,7 @@ router.get('/intelligence/legal-evidence/:documentId', authenticateAI, getLegalE
 router.get('/intelligence/legal-evidence/:documentId/file', authenticateAI, downloadLegalEvidence);
 router.delete('/intelligence/legal-evidence/:documentId', authenticateAI, archiveLegalEvidence);
 router.get('/intelligence/lookup', authenticateAI, lookupIntelligence);
+router.get('/intelligence/area-evidence', authenticateAI, officialAreaEvidenceHandler);
 router.get('/intelligence/subjects/recent', authenticateAI, getRecentSubjectLookupsEndpoint);
 router.post('/intelligence/subjects/resolve', authenticateAI, requireCredits, resolveIntelligenceSubject);
 router.get('/intelligence/subjects/:subjectId/preview', authenticateAI, getSubjectPreviewEndpoint);
