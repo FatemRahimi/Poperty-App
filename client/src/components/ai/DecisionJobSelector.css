@@ -2,8 +2,8 @@
   margin: 1rem 0 1.15rem;
   padding: 0.95rem 1rem;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
   max-width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
@@ -13,12 +13,12 @@
   margin: 0 0 0.3rem;
   font-size: 1.05rem;
   font-weight: 750;
-  color: #f8fafc;
+  color: #0f172a;
 }
 
 .pi-job-selector-lead {
   margin: 0 0 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   font-size: 0.85rem;
   line-height: 1.45;
 }
@@ -47,10 +47,10 @@
   text-align: left;
   padding: 0.7rem 0.8rem;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   cursor: pointer;
-  color: #e2e8f0;
+  color: #334155;
   min-height: 44px;
   position: relative;
   font: inherit;
@@ -59,7 +59,7 @@
 }
 
 .pi-job-option:hover:not(:disabled) {
-  border-color: rgba(125, 211, 252, 0.45);
+  border-color: #94a3b8;
 }
 
 .pi-job-option:disabled {
@@ -68,7 +68,7 @@
 }
 
 .pi-job-option:focus-visible {
-  outline: 2px solid rgba(125, 211, 252, 0.85);
+  outline: 2px solid #0f766e;
   outline-offset: 2px;
 }
 
@@ -78,7 +78,7 @@
   height: 1.05rem;
   margin-top: 0.12rem;
   border-radius: 999px;
-  border: 2px solid #64748b;
+  border: 2px solid #94a3b8;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -100,14 +100,14 @@
 .pi-job-option-label {
   font-size: 0.95rem;
   font-weight: 700;
-  color: #f1f5f9;
+  color: #0f172a;
   line-height: 1.25;
 }
 
 .pi-job-option-hint {
   font-size: 0.75rem;
   line-height: 1.35;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .pi-job-option-selected-text {
@@ -115,22 +115,23 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #7dd3fc;
+  color: #0f766e;
 }
 
 .pi-job-option--selected {
-  border-color: #38bdf8;
-  background: rgba(14, 165, 233, 0.12);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+  border-color: #0f766e;
+  background: #f0fdfa;
+  box-shadow: inset 0 0 0 1px #0f766e;
 }
 
 .pi-job-option--selected .pi-job-option-check {
-  border-color: #38bdf8;
-  background: #7dd3fc;
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #ffffff;
 }
 
 .pi-job-option--selected .pi-job-option-label {
-  color: #e0f2fe;
+  color: #0f172a;
 }
 
 @media (max-width: 640px) {

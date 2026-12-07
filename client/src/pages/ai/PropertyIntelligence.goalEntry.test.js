@@ -21,12 +21,17 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children }) => <div>{children}</div>);
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children }) => <div>{children}</div>,
+}));
 jest.mock('../../components/ai/LegalTitleEvidencePanel', () => () => null);
 
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -52,6 +57,7 @@ import {
   fetchSubjectAnalysisHistory,
   getSubjectPropertyAttributes,
 } from '../../services/aiService';
+import { resetUkArrivalLookupsForTests } from '../../services/providerSearchGuard';
 import PropertyIntelligence from './PropertyIntelligence';
 
 const LISTING = {
@@ -86,6 +92,19 @@ function renderAt(search) {
   );
 }
 
+async function selectCityLoftViaBrowse() {
+  lookupIntelligenceProperties.mockResolvedValue({
+    success: true,
+    internal: [],
+    external: { available: true, matches: [] },
+    postcodeIntelligence: null,
+  });
+  await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+  await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+  await userEvent.click(await screen.findByTestId('browse-listings-optional'));
+  await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
+}
+
 describe('Property Intelligence goal entry', () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = jest.fn();
@@ -93,6 +112,7 @@ describe('Property Intelligence goal entry', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetUkArrivalLookupsForTests();
     searchIntelligenceProperties.mockResolvedValue({ properties: [LISTING] });
     fetchRecentSubjectLookups.mockResolvedValue({ subjects: [] });
     fetchSubjectAnalysisHistory.mockResolvedValue({ history: [] });
@@ -110,27 +130,35 @@ describe('Property Intelligence goal entry', () => {
     });
   });
 
-  test.each([
-    ['BUY', 'Buy'],
-    ['LET_INVEST', 'Let / Invest'],
-    ['SELL', 'Sell'],
-  ])('carries %s into the existing property workflow', async (job) => {
-    renderAt(`?decisionJob=${job}`);
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
-    expect(await screen.findByTestId(`decision-job-${job}`)).toHaveAttribute('aria-checked', 'true');
+  test('carries BUY into the existing property workflow', async () => {
+    renderAt('?decisionJob=BUY');
+    await selectCityLoftViaBrowse();
+    expect(await screen.findByTestId('decision-job-BUY')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('analyse-property-cta')).toBeInTheDocument();
-    expect(screen.queryByTestId('decision-job-required-hint')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
   });
 
-  test('an unsupported goal is ignored', async () => {
+  test('carries LET_INVEST into the existing property workflow', async () => {
+    renderAt('?decisionJob=LET_INVEST');
+    await selectCityLoftViaBrowse();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('analyse-property-cta')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-job-BUY')).not.toBeInTheDocument();
+  });
+
+  test('carries SELL into the existing property workflow', async () => {
+    renderAt('?decisionJob=SELL');
+    await selectCityLoftViaBrowse();
+    expect(await screen.findByTestId('decision-job-SELL')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('analyse-property-cta')).toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
+  });
+
+  test('an unsupported goal is ignored and new analysis defaults to LET_INVEST', async () => {
     renderAt('?decisionJob=DEVELOPMENT');
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
-    expect(await screen.findByTestId('decision-job-selector')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-BUY')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('decision-job-LET_INVEST')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('decision-job-SELL')).toHaveAttribute('aria-checked', 'false');
+    await selectCityLoftViaBrowse();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('finance-scenario-form')).toBeInTheDocument();
     expect(screen.queryByText(/commercial/i)).not.toBeInTheDocument();
   });
 
@@ -159,13 +187,13 @@ describe('Property Intelligence goal entry', () => {
     });
     renderAt('?decisionJob=LET_INVEST&uk=SW2%203BD');
     expect(screen.getByRole('textbox', { name: 'UK address or postcode' })).toHaveValue('SW2 3BD');
-    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
     const picker = await screen.findByTestId('exact-property-picker');
+    expect(lookupIntelligenceProperties).toHaveBeenCalledWith('SW2 3BD');
     const fold = screen.getByTestId('area-context-fold');
     expect(fold.open).toBe(false);
     expect(picker.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('area-context-panel')).toHaveTextContent('not a specific property');
     await userEvent.click(screen.getByTestId('epp-uk-100023336789'));
-    expect(await screen.findByTestId('decision-job-LET_INVEST')).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
   });
 });

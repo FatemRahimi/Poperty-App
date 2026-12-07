@@ -4,6 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import IntelligenceReport from './IntelligenceReport';
 
+/**
+ * LET results contract against the current IntelligenceReport → LetInvestResultsPanel wiring.
+ * Does not remount the orphan LetInvestPropertyCase component.
+ * Overlaps with IntelligenceReport.letResults.test.js are avoided; this file keeps
+ * residual behavioral checks (zero-as-unassessed, BUY/SELL branch, PI page gates, ordering).
+ */
+
 jest.mock('../../services/aiService', () => ({
   getSubjectPropertyAttributes: jest.fn(async () => ({ success: true, attributes: {} })),
   putSubjectPropertyAttributes: jest.fn(async () => ({ success: true, attributes: {} })),
@@ -45,9 +52,17 @@ function letReport(extra = {}) {
   };
 }
 
-describe('LET / INVEST property case', () => {
-  test('shows the property, goal, existing explanation, and at most five findings', () => {
-    const findings = [1, 2, 3, 4, 5, 6].map((n) => ({
+describe('LET / INVEST results panel contract (via IntelligenceReport)', () => {
+  test('wires LetInvestResultsPanel — not the orphan property-case article', () => {
+    const reportSrc = fs.readFileSync(path.join(__dirname, 'IntelligenceReport.js'), 'utf8');
+    expect(reportSrc).toMatch(/import LetInvestResultsPanel from '\.\/LetInvestResultsPanel'/);
+    expect(reportSrc).toMatch(/<LetInvestResultsPanel/);
+    expect(reportSrc).not.toMatch(/import LetInvestPropertyCase/);
+    expect(reportSrc).not.toMatch(/<LetInvestPropertyCase/);
+  });
+
+  test('shows LET workspace, explanation and findings without purchase advice language', () => {
+    const findings = [1, 2, 3].map((n) => ({
       id: `finding-${n}`,
       title: `Material finding ${n}`,
       explanation: `Explanation ${n}`,
@@ -60,21 +75,22 @@ describe('LET / INVEST property case', () => {
         })}
       />
     );
-    const propertyCase = screen.getByTestId('property-case');
-    expect(screen.getByTestId('case-property-address')).toHaveTextContent('14 Example Street');
-    expect(screen.getByTestId('case-property-type')).toHaveTextContent('Flat');
-    expect(screen.getByTestId('case-goal')).toHaveTextContent('Buy to let');
-    expect(screen.getByTestId('decision-summary-text')).toHaveTextContent(
+    const workspace = screen.getByTestId('decision-workspace');
+    expect(screen.queryByTestId('property-case')).not.toBeInTheDocument();
+    expect(workspace).toBeInTheDocument();
+    expect(screen.getByTestId('decision-context-headline')).toHaveTextContent(
+      'You are assessing this property to LET / INVEST'
+    );
+    expect(screen.getByTestId('landlord-explanation')).toHaveTextContent(
       'The letting case depends on rent evidence and a missing service charge.'
     );
-    expect(propertyCase).not.toHaveTextContent('58/100');
-    expect(propertyCase).not.toHaveTextContent(/good investment|don't buy|\bavoid\b|\bproceed\b/i);
-    expect(screen.getByTestId('what-matters').querySelectorAll('article')).toHaveLength(5);
-    expect(screen.getByTestId('what-matters')).not.toHaveTextContent('Material finding 6');
-    expect(screen.getByTestId('risks-opportunities')).toHaveTextContent('Material finding 6');
+    expect(screen.getByTestId('decision-intelligence-findings')).toHaveTextContent('Material finding 1');
+    expect(screen.getByTestId('decision-intelligence-findings')).toHaveTextContent('Material finding 3');
+    expect(workspace).not.toHaveTextContent(/good investment|don't buy|\bavoid\b|\bproceed\b/i);
+    expect(screen.getByTestId('hero-landlord-fit')).toHaveTextContent('58/100');
   });
 
-  test('key numbers show assessed NOI, cash flow and DSCR, and omit an unassessed metric', () => {
+  test('assessed economics use workspace metrics; unassessed stay Not assessed and omit fake zeros', () => {
     render(
       <IntelligenceReport
         report={letReport({
@@ -106,18 +122,15 @@ describe('LET / INVEST property case', () => {
         onFocusUnderwritingInput={jest.fn()}
       />
     );
-    const numbers = screen.getByTestId('key-numbers');
-    expect(screen.getByTestId('case-metric-purchasePrice')).toHaveTextContent('£280,000');
-    expect(screen.getByTestId('case-metric-rentAssumption')).toHaveTextContent('£1,650');
-    expect(screen.getByTestId('case-metric-noi')).toHaveTextContent('£13,610');
-    expect(screen.getByTestId('case-metric-annualCashFlow')).toHaveTextContent('£2,400');
-    expect(screen.getByTestId('case-metric-dscr')).toHaveTextContent('1.15');
-    expect(screen.queryByTestId('case-metric-netYield')).not.toBeInTheDocument();
-    expect(numbers).not.toHaveTextContent('£0');
-    expect(numbers).not.toHaveTextContent('0%');
+    const economics = screen.getByTestId('key-intelligence');
+    expect(screen.getByTestId('let-basis-scenario_purchase')).toHaveTextContent('£280,000');
+    expect(screen.getByTestId('let-basis-scenario_rent')).toHaveTextContent('£1,650');
+    expect(screen.getByTestId('workspace-metric-noi')).toHaveTextContent('£13,610');
+    expect(screen.getByTestId('workspace-metric-annualCashFlow')).toHaveTextContent('£2,400');
+    expect(screen.getByTestId('workspace-metric-dscr')).toHaveTextContent('1.15');
     expect(screen.getByTestId('workspace-metric-netYield')).toHaveTextContent('Not assessed');
-    expect(screen.getByTestId('what-needs-checking')).toHaveTextContent('Verify the annual service charge');
-    expect(screen.getByTestId('what-needs-checking')).toHaveTextContent('materially change net income');
+    expect(screen.getByTestId('workspace-metric-netYield')).not.toHaveTextContent('£0');
+    expect(economics).not.toHaveTextContent('0%');
     expect(screen.getByTestId('underwriting-focus-serviceCharge')).toBeInTheDocument();
   });
 
@@ -136,16 +149,15 @@ describe('LET / INVEST property case', () => {
         })}
       />
     );
-    const numbers = screen.getByTestId('key-numbers');
-    expect(numbers).not.toHaveTextContent('£0');
-    expect(numbers).not.toHaveTextContent('0%');
-    expect(screen.queryByTestId('case-metric-noi')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('case-metric-dscr')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('case-metric-grossYield')).not.toBeInTheDocument();
+    const economics = screen.getByTestId('key-intelligence');
+    expect(economics).not.toHaveTextContent('£0');
+    expect(economics).not.toHaveTextContent('0%');
     expect(screen.getByTestId('workspace-metric-noi')).toHaveTextContent('Not assessed');
+    expect(screen.getByTestId('workspace-metric-dscr')).toHaveTextContent('Not assessed');
+    expect(screen.getByTestId('workspace-metric-grossYield')).toHaveTextContent('Not assessed');
   });
 
-  test('area context and what-if stay outside the property case', () => {
+  test('area market context stays outside the LET results workspace', () => {
     render(
       <IntelligenceReport
         report={letReport({
@@ -160,19 +172,13 @@ describe('LET / INVEST property case', () => {
         snapshotView
       />
     );
-    const propertyCase = screen.getByTestId('property-case');
-    expect(propertyCase).not.toHaveTextContent('local market snapshot');
-    expect(propertyCase).not.toHaveTextContent('Area sold prices');
-    expect(screen.getByTestId('deep-market')).toHaveTextContent('Area market context');
-    expect(propertyCase).not.toHaveTextContent('local market snapshot');
-    expect(propertyCase).not.toContainElement(screen.queryByTestId('whatif-panel'));
-    expect(screen.getByTestId('deep-investigation-heading')).toHaveTextContent('Deep investigation');
-    expect(screen.getByRole('link', { name: /what-if scenario/i })).toHaveAttribute('href', '#pi-what-if');
-    expect(propertyCase).toHaveTextContent('does not replace the saved analysis');
+    const workspace = screen.getByTestId('decision-workspace');
+    expect(workspace).not.toHaveTextContent('local market snapshot');
+    expect(workspace).not.toHaveTextContent('Area sold prices');
     expect(screen.getByTestId('historical-snapshot-banner')).toHaveTextContent(/historical analysis/i);
   });
 
-  test('what-if stays after the case and before deep investigation', () => {
+  test('sensitivity drivers stay in LET why; deep methodology holds What can change this result', () => {
     render(
       <IntelligenceReport
         report={letReport({
@@ -187,23 +193,17 @@ describe('LET / INVEST property case', () => {
             }],
           },
         })}
-        afterPropertyCase={<section data-testid="whatif-panel">What-if scenario</section>}
       />
     );
-    const propertyCase = screen.getByTestId('property-case');
-    const whatIf = screen.getByTestId('whatif-panel');
-    const deep = screen.getByTestId('deep-investigation');
-    expect(propertyCase).not.toContainElement(whatIf);
-    expect(propertyCase.compareDocumentPosition(whatIf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(whatIf.compareDocumentPosition(deep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(propertyCase).not.toHaveTextContent('What can change this result');
-    expect(propertyCase).not.toHaveTextContent('Interest rate can change cash flow');
-    expect(screen.getByTestId('deep-methodology')).toHaveTextContent('What can change this result');
-    expect(screen.getByTestId('deep-methodology')).toHaveTextContent('Interest rate can change cash flow');
+    expect(screen.getByTestId('decision-intelligence-drivers')).toHaveTextContent('Interest rate');
+    expect(screen.getByTestId('decision-intelligence-drivers')).toHaveTextContent(
+      'Interest rate can change cash flow'
+    );
+    expect(screen.getByTestId('let-why')).toHaveTextContent('What can change this result');
     expect(screen.queryByTestId('decision-matters')).not.toBeInTheDocument();
   });
 
-  test('BUY and SELL do not use the let property case', () => {
+  test('BUY and SELL do not use the LET results panel', () => {
     const workspace = {
       decisionJob: 'BUY',
       copy: { headline: 'You are assessing this property to BUY' },
@@ -225,8 +225,9 @@ describe('LET / INVEST property case', () => {
     );
     expect(screen.queryByTestId('property-case')).not.toBeInTheDocument();
     expect(screen.getByTestId('decision-workspace')).toBeInTheDocument();
-    expect(screen.getByTestId('hero-decision-job')).toHaveTextContent('Purchase conclusion not available yet');
-    expect(screen.getByTestId('hero-decision-job')).toHaveAttribute('data-decision-job', 'BUY');
+    expect(screen.getByTestId('hero-decision-job')).toHaveTextContent('Buy');
+    expect(screen.queryByTestId('let-why')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-limitations')).not.toBeInTheDocument();
 
     rerender(
       <IntelligenceReport
@@ -258,7 +259,7 @@ describe('LET / INVEST property case', () => {
     expect(src).toMatch(/disabled=\{loading \|\| !canRunAnalysis\}/);
     expect(src).toMatch(/onChangeProperty=\{changeProperty\}/);
     expect(src).toMatch(/<PropertyHeader/);
-    expect(src).toMatch(/Confirming the property/);
+    expect(src).toMatch(/Confirming the selected UK address/);
     expect(src).toMatch(/Assembling decision workspace/);
   });
 });

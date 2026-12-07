@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-describe('Property Intelligence — job selector subject-native closure', () => {
+describe('Property Intelligence — LET_INVEST-first subject-native closure', () => {
   const piSrc = fs.readFileSync(path.join(__dirname, 'PropertyIntelligence.js'), 'utf8');
   const selectorSrc = fs.readFileSync(
     path.join(__dirname, '../../components/ai/DecisionJobSelector.js'),
@@ -12,7 +12,7 @@ describe('Property Intelligence — job selector subject-native closure', () => 
     'utf8'
   );
 
-  test('job selector requires exact subject — not postcode / area alone', () => {
+  test('workspace requires exact subject — not postcode / area alone', () => {
     expect(piSrc).toMatch(/hasExactPropertySubject/);
     expect(piSrc).toMatch(/computeHasExactPropertySubject\(\{/);
     expect(piSrc).toMatch(/hasExactPropertySubject && !report && renderPreAnalyseWorkspace/);
@@ -29,15 +29,16 @@ describe('Property Intelligence — job selector subject-native closure', () => 
     expect(gateSrc).toMatch(/Does NOT inspect listingId/);
   });
 
-  test('Property Facts precede job selector; Analyse waits for job', () => {
+  test('Property Facts precede LET finances; Analyse requires exact identity', () => {
     const facts = piSrc.indexOf('<PropertyFactsSummary');
-    const job = piSrc.indexOf('<DecisionJobSelector');
+    const letChip = piSrc.indexOf('data-testid="let-invest-job-chip"');
     const analyse = piSrc.indexOf('data-testid="analyse-property-cta"');
     expect(facts).toBeGreaterThan(-1);
-    expect(job).toBeGreaterThan(facts);
-    expect(analyse).toBeGreaterThan(job);
-    expect(piSrc).toMatch(/\{decisionJob \? \(/);
-    expect(piSrc).toMatch(/Choose one for this property\./);
+    expect(letChip).toBeGreaterThan(facts);
+    expect(analyse).toBeGreaterThan(letChip);
+    expect(piSrc).toMatch(/DEFAULT_NEW_ANALYSIS_JOB/);
+    expect(piSrc).toMatch(/beginNewAnalysisJob/);
+    expect(piSrc).toMatch(/!hasExactPropertySubject/);
     expect(piSrc).not.toMatch(/pi-analyse-btn--waiting/);
   });
 
@@ -59,7 +60,7 @@ describe('Property Intelligence — job selector subject-native closure', () => 
     expect(piSrc).toMatch(/selectedSubjectId\s*\?\s*await analyseSubjectIntelligence/);
   });
 
-  test('Buy / Let-Invest / Sell are distinct controls with accessible selected state', () => {
+  test('Buy / Let-Invest / Sell controls remain available for historical compatibility', () => {
     expect(selectorSrc).toMatch(/role="radio"/);
     expect(selectorSrc).toMatch(/aria-checked=\{selected\}/);
     expect(selectorSrc).toMatch(/decision-job-\$\{job\.id\}/);
@@ -70,15 +71,18 @@ describe('Property Intelligence — job selector subject-native closure', () => 
     expect(selectorSrc).toMatch(/Purchase decision/);
     expect(selectorSrc).toMatch(/Rental investment \/ landlord assessment/);
     expect(selectorSrc).toMatch(/ArrowRight/);
+    expect(piSrc).toMatch(/decisionJob === 'BUY' \|\| decisionJob === 'SELL'/);
+    expect(piSrc).toMatch(/if \(storedJob\) setDecisionJob\(storedJob\)/);
   });
 
-  test('LET selection opens existing LET finance path only', () => {
+  test('LET default opens existing LET finance path only', () => {
     expect(piSrc).toMatch(/decisionJob === 'LET_INVEST'/);
     expect(piSrc).toMatch(/FinanceScenarioForm/);
     expect(piSrc).toMatch(/setFinanceExpandedSection\('property_rent'\)/);
+    expect(piSrc).toMatch(/DEFAULT_NEW_ANALYSIS_JOB = 'LET_INVEST'/);
   });
 
-  test('does not fabricate listings or property facts to unlock the selector', () => {
+  test('does not fabricate listings or property facts to unlock the workspace', () => {
     expect(piSrc).not.toMatch(/createFakeListing|fabricateListing|syntheticListing/);
     expect(piSrc).not.toMatch(/createFakeFacts|fabricateFacts|inventBedroomsFromPostcode/);
     expect(piSrc).toMatch(/resolveIntelligenceSubject/);

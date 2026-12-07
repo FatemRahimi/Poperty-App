@@ -194,6 +194,14 @@ export async function fetchSubjectAnalysisHistory(subjectId) {
   return data;
 }
 
+export async function fetchOfficialAreaEvidence(postcode) {
+  const { data } = await api.get('/api/ai/intelligence/area-evidence', {
+    params: { postcode },
+    timeout: 20000,
+  });
+  return data;
+}
+
 export async function lookupIntelligenceProperties(query) {
   try {
     const { data } = await api.get('/api/ai/intelligence/lookup', {

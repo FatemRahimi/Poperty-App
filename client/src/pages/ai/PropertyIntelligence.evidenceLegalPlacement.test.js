@@ -23,16 +23,21 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -174,7 +179,7 @@ describe('Property Intelligence evidence / legal placement (Step 6)', () => {
     renderPI();
     await searchUk('12 Acacia Avenue, London SW2 3BD');
     await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    await userEvent.click(await screen.findByTestId('decision-job-LET_INVEST'));
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
     const legal = await screen.findByTestId('optional-legal-evidence');
     const analyse = screen.getByTestId('analyse-property-cta');
     expect(legal).toHaveTextContent('Optional legal / title evidence');
@@ -203,8 +208,16 @@ describe('Property Intelligence evidence / legal placement (Step 6)', () => {
         propertyId: 42,
       },
     });
+    lookupIntelligenceProperties.mockResolvedValue({
+      success: true,
+      internal: [],
+      external: { available: true, matches: [] },
+      postcodeIntelligence: null,
+    });
     renderPI();
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    await userEvent.click(await screen.findByTestId('browse-listings-optional'));
     await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
     expect(await screen.findByTestId('optional-legal-evidence')).toBeInTheDocument();
   });
@@ -229,16 +242,28 @@ describe('Property Intelligence evidence / legal placement (Step 6)', () => {
         propertyId: 42,
       },
     });
+    lookupIntelligenceProperties.mockResolvedValue({
+      success: true,
+      internal: [],
+      external: { available: true, matches: [] },
+      postcodeIntelligence: null,
+    });
     renderPI();
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    await userEvent.click(await screen.findByTestId('browse-listings-optional'));
     await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
-    expect(await screen.findByTestId('decision-job-selector')).toBeInTheDocument();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
     expect(screen.queryByTestId('optional-legal-evidence')).not.toBeInTheDocument();
     expect(fetchLegalEvidence).not.toHaveBeenCalled();
   });
 
   test('Step 5 hierarchy, Step 4 LET workspace, and Step 3 selector remain unchanged', () => {
-    expect(reportSrc).toMatch(/LetInvestPropertyCase/);
+    expect(reportSrc).toMatch(/Investment assessment/);
+    expect(letPanelSrc.indexOf('Key economics')).toBeLessThan(letPanelSrc.indexOf('Risks, limitations and missing evidence'));
+    expect(letPanelSrc.indexOf('Risks, limitations and missing evidence')).toBeLessThan(letPanelSrc.indexOf('Why this assessment'));
+    expect(reportSrc).toMatch(/LetInvestResultsPanel/);
     expect(reportSrc).toMatch(/title="Legal \/ title evidence"/);
     expect(reportSrc).toMatch(/legalTitleProvenanceLabel/);
     expect(letPanelSrc).toMatch(/legalTitleDomain: report\?\.legalTitleDomain/);

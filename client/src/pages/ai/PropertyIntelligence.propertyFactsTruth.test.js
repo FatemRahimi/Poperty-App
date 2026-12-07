@@ -40,7 +40,9 @@ describe('Property Intelligence — Property Facts truth wiring', () => {
 
   test('summary keeps Unknown neutral and listing provenance explicit', () => {
     expect(summarySrc).toMatch(/Unknown/);
-    expect(summarySrc).toMatch(/What we know about this property/);
+    expect(summarySrc).toMatch(/Property details/);
+    expect(summarySrc).toMatch(/property-facts-more/);
+    expect(summarySrc).toMatch(/ESSENTIAL_FACT_IDS/);
     expect(summarySrc).toMatch(/subjectId/);
   });
 });

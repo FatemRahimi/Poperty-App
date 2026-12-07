@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { FaBrain, FaBookmark, FaBuilding, FaSearch } from 'react-icons/fa';
-import AiWorkspaceLayout from '../../components/ai/AiWorkspaceLayout';
+import { FaBrain, FaBookmark, FaBuilding, FaGlobeEurope, FaSearch } from 'react-icons/fa';
+import { useAiPageMeta } from '../../components/ai/AiWorkspaceLayout';
 import IntelligenceReport, { fmt } from '../../components/ai/IntelligenceReport';
 import LegalTitleEvidencePanel from '../../components/ai/LegalTitleEvidencePanel';
 import FinanceScenarioForm from '../../components/ai/FinanceScenarioForm';
 import WhatIfPanel from '../../components/ai/WhatIfPanel';
 import DecisionJobSelector from '../../components/ai/DecisionJobSelector';
 import PostcodeIntelligencePanel from '../../components/ai/PostcodeIntelligencePanel';
+import OfficialAreaEvidencePanel, { officialAreaPostcode } from '../../components/ai/OfficialAreaEvidencePanel';
 import ExactPropertyPicker from '../../components/ai/ExactPropertyPicker';
 import PropertyHeader from '../../components/ai/PropertyHeader';
 import PropertyFactsSummary from '../../components/ai/PropertyFactsSummary';
@@ -20,6 +21,7 @@ import {
   fetchPropertyAnalysisHistory,
   fetchPropertyAnalysisById,
   lookupIntelligenceProperties,
+  fetchOfficialAreaEvidence,
   resolveIntelligenceSubject,
   fetchRecentSubjectLookups,
   fetchSubjectPreview,
@@ -27,7 +29,7 @@ import {
   unlinkIntelligenceSubject,
 } from '../../services/aiService';
 import { displayAiCredits, isUnlimitedPlan, refreshAiCredits, subscribeAiCredits } from '../../services/aiCreditState';
-import { canStartLookup, canStartResolve } from '../../services/providerSearchGuard';
+import { canStartLookup, canStartResolve, claimUkArrivalLookup } from '../../services/providerSearchGuard';
 import { useAuth } from '../../context/AuthContext';
 import {
   EMPTY_FINANCE_SCENARIO,
@@ -45,6 +47,9 @@ import {
   selectedPropertyOriginLabel,
   selectedPropertyRelationshipHint,
   displaySelectedAddress,
+  dedupeAddressDisplay,
+  shouldOfferPostcodeWideFallback,
+  postcodeWideFallbackPostcode,
 } from '../../Utils/exactPropertyPickerDisplay';
 import {
   sanitizePropertyTypeDisplay,
@@ -58,11 +63,15 @@ import {
   restoreResultsViewport,
   shouldRestoreResultsViewport,
 } from '../../Utils/resultsViewport';
-import '../../components/ai/AiWorkspaceLayout.css';
+import {
+  advisorAssessmentTitle,
+  journeyProgressStates,
+  JOURNEY_STEPS,
+} from '../../Utils/piJourneyProgress';
 import '../../components/ai/IntelligenceReport.css';
 import './PropertyIntelligence.css';
 
-const DEFAULT_INVESTIGATION_STAGES = [
+const STAGES = [
   { id: 'collect', label: 'Collecting property data' },
   { id: 'enrichment', label: 'Loading external property intelligence' },
   { id: 'quality', label: 'Checking data quality' },
@@ -73,33 +82,20 @@ const DEFAULT_INVESTIGATION_STAGES = [
   { id: 'explanation', label: 'Preparing AI explanation' },
 ];
 
-const LET_INVESTIGATION_STAGES = [
-  { id: 'collect', label: 'Confirming the property' },
-  { id: 'enrichment', label: 'Checking property evidence' },
-  { id: 'quality', label: 'Checking what is already known' },
-  { id: 'valuation', label: 'Checking price evidence' },
-  { id: 'comparables', label: 'Checking rent evidence' },
-  { id: 'financial', label: 'Running the letting numbers' },
-  { id: 'scoring', label: 'Identifying what still needs checking' },
-  { id: 'explanation', label: 'Preparing the property case' },
+const TABS = [
+  { id: 'mine', label: 'My properties', icon: FaBuilding, hint: 'Properties you own or manage' },
+  { id: 'saved', label: 'Saved properties', icon: FaBookmark, hint: 'Listings you saved while browsing' },
+  { id: 'browse', label: 'Browse listings', icon: FaSearch, hint: 'Active listings you are considering' },
 ];
 
-function investigationStages(decisionJob) {
-  return decisionJob === 'LET_INVEST' ? LET_INVESTIGATION_STAGES : DEFAULT_INVESTIGATION_STAGES;
-}
-
+/** New analyses default to LET_INVEST. Historical jobs are restored separately. */
+const DEFAULT_NEW_ANALYSIS_JOB = 'LET_INVEST';
 const RESIDENTIAL_GOAL_JOBS = new Set(['BUY', 'LET_INVEST', 'SELL']);
 
 function decisionJobFromSearch(params) {
   const value = params.get('decisionJob');
   return RESIDENTIAL_GOAL_JOBS.has(value) ? value : null;
 }
-
-const TABS = [
-  { id: 'mine', label: 'My properties', icon: FaBuilding, hint: 'Properties you own or manage' },
-  { id: 'saved', label: 'Saved properties', icon: FaBookmark, hint: 'Listings you saved while browsing' },
-  { id: 'browse', label: 'Browse listings', icon: FaSearch, hint: 'Active listings you are considering' },
-];
 
 function readSavedPropertyIds() {
   try {
@@ -152,6 +148,9 @@ const PropertyIntelligence = () => {
   const [unlinking, setUnlinking] = useState(false);
   const [browseExpanded, setBrowseExpanded] = useState(false);
   const [loadingPreviewId, setLoadingPreviewId] = useState(null);
+  const [officialAreaEvidence, setOfficialAreaEvidence] = useState(null);
+  const [officialAreaLoading, setOfficialAreaLoading] = useState(false);
+  const [officialAreaError, setOfficialAreaError] = useState('');
   const [scenarioOpen, setScenarioOpen] = useState(false);
   const [propertyFactsAttributes, setPropertyFactsAttributes] = useState(null);
   const [aiCredits, setAiCredits] = useState(null);
@@ -159,6 +158,7 @@ const PropertyIntelligence = () => {
   const stageTimer = useRef(null);
   const lookupInFlightRef = useRef(false);
   const resolveInFlightRef = useRef(false);
+  const entryJobRef = useRef(initialDecisionJob);
   const ukLookupRef = useRef(null);
   const previewRef = useRef(null);
   const selectionPanelRef = useRef(null);
@@ -256,6 +256,12 @@ const PropertyIntelligence = () => {
     setFinanceExpandedSection(null);
   };
 
+  const beginNewAnalysisJob = useCallback(() => {
+    const job = entryJobRef.current || DEFAULT_NEW_ANALYSIS_JOB;
+    setDecisionJob(job);
+    setFinanceExpandedSection(job === 'LET_INVEST' ? 'property_rent' : null);
+  }, []);
+
   const handleFocusUnderwritingInput = useCallback((inputKey) => {
     if (!inputKey) return;
     setFinanceExpandedSection(sectionForInputKey(inputKey));
@@ -277,14 +283,17 @@ const PropertyIntelligence = () => {
     setSelectedSubjectId(null);
     setLinkedListing(null);
     setReport(null);
+    setDecisionJob(null);
     setError('');
     setPropertyFactsAttributes(null);
     resetFinanceScenario();
+    setBrowseExpanded(false);
     setLoadingPreviewId(id);
     try {
       const data = await fetchPropertyPreview(id);
       setPreview(data.property);
       setAccessContext(data.accessContext || null);
+      beginNewAnalysisJob();
       const hist = await fetchPropertyAnalysisHistory(id);
       setHistory(hist.history || []);
       setTimeout(
@@ -298,10 +307,10 @@ const PropertyIntelligence = () => {
     } finally {
       setLoadingPreviewId(null);
     }
-  }, []);
+  }, [beginNewAnalysisJob]);
 
-  const runUkLookup = async (e) => {
-    e?.preventDefault();
+  const runUkLookup = useCallback(async (e, { source = 'user', queryOverride = null } = {}) => {
+    e?.preventDefault?.();
     if (!isAuthenticated) {
       setUkLookupError('Sign in to search UK properties.');
       return;
@@ -316,7 +325,8 @@ const PropertyIntelligence = () => {
         return;
       }
     }
-    const q = ukQuery.trim();
+    const q = String(queryOverride != null ? queryOverride : ukQuery).trim();
+    if (queryOverride != null) setUkQuery(q);
     const gate = canStartLookup({ inFlight: lookupInFlightRef.current, query: q });
     if (!gate.ok) {
       if (gate.reason === 'too_short') {
@@ -336,22 +346,41 @@ const PropertyIntelligence = () => {
     setAccessContext(null);
     setLinkedListing(null);
     setReport(null);
+    setDecisionJob(null);
     setHistory([]);
     resetFinanceScenario();
-    ukLookupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (source === 'user' || source === 'postcode_fallback') {
+      ukLookupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     try {
       const data = await lookupIntelligenceProperties(q);
       setLookupResult(data);
+      const hasExact = (data?.internal?.length > 0) || (data?.external?.matches?.length > 0);
+      setBrowseExpanded(!hasExact);
       if (data?.external?.available === false) {
         setUkLookupError('');
       }
+      const quotaMsg = data?.external?.code === 'PROVIDER_LOOKUP_LIMIT'
+        || /quota|lookup limit|rate limit/i.test(String(data?.external?.message || ''));
+      if (quotaMsg && !(data?.external?.matches?.length > 0)) {
+        setUkLookupError(
+          sanitizeIntelligenceError(
+            data.external.message || 'UK address lookup allowance reached. Try again later or use a platform listing.',
+            { kind: 'lookup' }
+          )
+        );
+      }
     } catch (err) {
       const is401 = err.response?.status === 401;
+      const code = err.response?.data?.code;
       const raw =
         err.response?.data?.message ||
         err.message ||
         (is401 ? 'Session expired. Please log in again.' : 'UK property lookup failed');
-      const msg = sanitizeIntelligenceError(raw, { kind: 'lookup' });
+      const msg = code === 'PROVIDER_LOOKUP_LIMIT'
+        ? (err.response?.data?.message
+          || 'UK address lookup allowance reached. Try again later or browse platform listings.')
+        : sanitizeIntelligenceError(raw, { kind: 'lookup' });
       setUkSessionExpired(is401);
       setUkLookupError(msg);
       if (!is401) setError(msg);
@@ -359,7 +388,29 @@ const PropertyIntelligence = () => {
       lookupInFlightRef.current = false;
       setUkSearching(false);
     }
-  };
+  }, [isAuthenticated, logout, ukQuery, validateToken]);
+
+  // One-time arrival lookup from ?uk= — never auto-resolves a subject.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    if (initialPropertyId || initialSubjectId) return undefined;
+    const arrivalUk = String(searchParams.get('uk') || '').trim();
+    if (!arrivalUk || arrivalUk.length < 3) return undefined;
+    if (String(ukQuery || '').trim() !== arrivalUk) return undefined;
+    if (lookupInFlightRef.current || lookupResult || preview) return undefined;
+    if (!claimUkArrivalLookup(arrivalUk)) return undefined;
+    runUkLookup(null, { source: 'arrival' });
+    return undefined;
+  }, [
+    isAuthenticated,
+    initialPropertyId,
+    initialSubjectId,
+    searchParams,
+    ukQuery,
+    lookupResult,
+    preview,
+    runUkLookup,
+  ]);
 
   const changeProperty = useCallback(() => {
     setPreview(null);
@@ -369,6 +420,7 @@ const PropertyIntelligence = () => {
     setAccessContext(null);
     setReport(null);
     setDecisionJob(null);
+    entryJobRef.current = null;
     setHistory([]);
     setError('');
     setHistoryView(false);
@@ -376,6 +428,7 @@ const PropertyIntelligence = () => {
     setScenarioOpen(false);
     setPropertyFactsAttributes(null);
     resetFinanceScenario();
+    setBrowseExpanded(false);
     setTimeout(() => {
       propertyMatchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
@@ -386,15 +439,18 @@ const PropertyIntelligence = () => {
     setSelectedId(null);
     setLinkedListing(null);
     setReport(null);
+    setDecisionJob(null);
     setError('');
     setHistory([]);
     setPropertyFactsAttributes(null);
     resetFinanceScenario();
+    setBrowseExpanded(false);
     try {
       const data = await fetchSubjectPreview(subjectId);
       setPreview(data.property);
       setLinkedListing(data.linkedListing || null);
       setAccessContext(data.accessContext || null);
+      beginNewAnalysisJob();
       const hist = await fetchSubjectAnalysisHistory(subjectId);
       setHistory(hist.history || []);
       setTimeout(() => selectionPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
@@ -402,7 +458,7 @@ const PropertyIntelligence = () => {
       setError(sanitizeIntelligenceError(err.response?.data?.message || err.message, { kind: 'resolve' }));
       setPreview(null);
     }
-  }, []);
+  }, [beginNewAnalysisJob]);
 
   const selectExternalMatch = async (match) => {
     const gate = canStartResolve({ inFlight: resolveInFlightRef.current, uprn: match?.uprn });
@@ -414,9 +470,11 @@ const PropertyIntelligence = () => {
     setSelectedSubjectId(null);
     setLinkedListing(null);
     setReport(null);
+    setDecisionJob(null);
     setHistory([]);
     setPropertyFactsAttributes(null);
     resetFinanceScenario();
+    setBrowseExpanded(false);
     try {
       const data = await resolveIntelligenceSubject({
         uprn: match.uprn,
@@ -428,6 +486,7 @@ const PropertyIntelligence = () => {
       setPreview(data.property);
       setLinkedListing(data.linkedListing || null);
       setAccessContext(data.accessContext || null);
+      beginNewAnalysisJob();
       if (subjectId) {
         const hist = await fetchSubjectAnalysisHistory(subjectId);
         setHistory(hist.history || []);
@@ -521,9 +580,8 @@ const PropertyIntelligence = () => {
     setError('');
     setFinanceErrors({});
 
-    const stageCount = investigationStages(decisionJob).length;
     stageTimer.current = setInterval(() => {
-      setStageIndex((i) => (i < stageCount - 1 ? i + 1 : i));
+      setStageIndex((i) => (i < STAGES.length - 1 ? i + 1 : i));
     }, 700);
 
     try {
@@ -563,7 +621,7 @@ const PropertyIntelligence = () => {
       }
     } finally {
       clearInterval(stageTimer.current);
-    setStageIndex(investigationStages(decisionJob).length);
+      setStageIndex(STAGES.length);
       setLoading(false);
     }
   };
@@ -595,6 +653,7 @@ const PropertyIntelligence = () => {
 
   const isProfessional = accessContext?.accessLevel === 'professional_intelligence';
   const isExternal = accessContext?.relationship === 'external_lookup' || accessContext?.relationship === 'external_linked_listing';
+  const isLinkedListing = Boolean(linkedListing || accessContext?.linkedPropertyId);
   /** Exact subject selected/resolved — listing is optional evidence, not the gate. */
   const hasExactPropertySubject = computeHasExactPropertySubject({
     preview,
@@ -603,8 +662,47 @@ const PropertyIntelligence = () => {
   });
   const hasLookupMatches =
     (lookupResult?.internal?.length ?? 0) > 0 || (lookupResult?.external?.matches?.length ?? 0) > 0;
-  const showBrowseSection = browseExpanded;
+  // UX-CLEAN-1 — browse is opt-in only; primary entry is UK address search.
+  const showBrowseSection = browseExpanded && !hasExactPropertySubject;
   const postcodeAreaMode = Boolean(lookupResult?.postcodeIntelligence?.success && !preview);
+  const postcodeFallbackOffered = shouldOfferPostcodeWideFallback({
+    query: ukQuery,
+    lookupResult,
+  });
+  const postcodeFallbackValue = postcodeWideFallbackPostcode({
+    query: ukQuery,
+    lookupResult,
+  });
+  const officialPostcode = officialAreaPostcode({ lookupResult, preview });
+  useEffect(() => {
+    if (!officialPostcode) {
+      setOfficialAreaEvidence(null);
+      setOfficialAreaError('');
+      setOfficialAreaLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setOfficialAreaLoading(true);
+    setOfficialAreaError('');
+    Promise.resolve()
+      .then(() => fetchOfficialAreaEvidence(officialPostcode))
+      .then((data) => {
+        if (!cancelled) setOfficialAreaEvidence(data?.evidence || null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setOfficialAreaEvidence(null);
+        setOfficialAreaError(err.response?.status === 401
+          ? 'Sign in to load official area evidence.'
+          : 'Official area evidence could not be loaded.');
+      })
+      .finally(() => {
+        if (!cancelled) setOfficialAreaLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [officialPostcode]);
   const scrollToPropertyMatches = useCallback(() => {
     propertyMatchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
@@ -666,6 +764,8 @@ const PropertyIntelligence = () => {
 
   const renderPreAnalyseWorkspace = () => {
     if (!hasExactPropertySubject) return null;
+    const floorAreaFact = propertyFacts.find((f) => f.id === 'floorArea');
+    const floorAreaSummary = floorAreaFact && floorAreaFact.known ? floorAreaFact.value : null;
     return (
       <section
         ref={selectionPanelRef}
@@ -681,21 +781,17 @@ const PropertyIntelligence = () => {
         <PropertyHeader
           address={selectedAddress}
           propertyType={sanitizedType}
+          floorArea={floorAreaSummary}
           originLabel={originLabel}
           relationshipHint={relationshipHint}
+          uprn={accessContext?.uprn || preview?.uprn}
           onChangeProperty={changeProperty}
+          compact
         />
 
         <p className="pi-confirm-boundary" data-testid="property-confirm-boundary">
-          This is the property we'll investigate.
+          This is the exact property you are about to analyse.
         </p>
-
-        {(accessContext?.uprn || preview?.uprn) ? (
-          <details className="pi-identity-details" data-testid="exact-identity-details">
-            <summary>Identity details</summary>
-            <p>Reference {accessContext?.uprn || preview?.uprn}</p>
-          </details>
-        ) : null}
 
         <PropertyFactsSummary
           facts={propertyFacts}
@@ -703,6 +799,22 @@ const PropertyIntelligence = () => {
           preview={preview}
           onAttributesChange={setPropertyFactsAttributes}
         />
+
+        {officialPostcode && (
+          <OfficialAreaEvidencePanel
+            evidence={officialAreaEvidence}
+            loading={officialAreaLoading}
+            error={officialAreaError}
+          />
+        )}
+
+        {accessContext && (
+          <p className={`pi-access-badge pi-access-${accessContext.accessLevel}`}>
+            {isProfessional ? 'Professional intelligence' : 'Market intelligence'}
+            {accessContext.relationship === 'owner' ? ' · You manage this property' : ''}
+            {isLinkedListing && ' · Linked listing'}
+          </p>
+        )}
 
         {linkedListing && (
           <div className="pi-linked-listing">
@@ -732,11 +844,27 @@ const PropertyIntelligence = () => {
           </div>
         )}
 
-        <DecisionJobSelector
-          value={decisionJob}
-          onChange={handleDecisionJobChange}
-          disabled={loading}
-        />
+        {decisionJob === 'LET_INVEST' && (
+          <section
+            className="pi-let-job-chip"
+            data-testid="let-invest-job-chip"
+            aria-label="Assessment type"
+          >
+            <p className="pi-let-job-chip-kicker">Step 2 · Finances</p>
+            <h2 className="pi-let-job-chip-title">Let / Invest assessment</h2>
+            <p className="pi-muted">
+              Rental investment underwriting for this exact property. Missing inputs stay not assessed — never zero.
+            </p>
+          </section>
+        )}
+
+        {(decisionJob === 'BUY' || decisionJob === 'SELL') && (
+          <DecisionJobSelector
+            value={decisionJob}
+            onChange={handleDecisionJobChange}
+            disabled={loading}
+          />
+        )}
 
         {decisionJob && (
           <div ref={financeFormRef} data-testid="finance-form-anchor">
@@ -763,12 +891,6 @@ const PropertyIntelligence = () => {
           <AnalysisReadinessPanel items={letReadiness} />
         )}
 
-        {!decisionJob && (
-          <p className="pi-choose-job-hint" data-testid="decision-job-required-hint">
-            Choose one for this property.
-          </p>
-        )}
-
         {(isProfessional || isExternal) && (
           <LegalTitleEvidencePanel
             key={`legal-${selectedId || ''}-${selectedSubjectId || ''}`}
@@ -779,16 +901,19 @@ const PropertyIntelligence = () => {
         )}
 
         {decisionJob ? (
-          <div className="pi-analyse-block">
+          <div className="pi-analyse-block" data-testid="analyse-stage">
             {decisionJob === 'LET_INVEST' && (
-              <p className="pi-analyse-consequence" data-testid="let-analyse-consequence">
-                {letAnalyseConsequenceCopy(letReadiness)}
-              </p>
+              <>
+                <p className="pi-let-job-chip-kicker">Step 3 · Analyse</p>
+                <p className="pi-analyse-consequence" data-testid="let-analyse-consequence">
+                  {letAnalyseConsequenceCopy(letReadiness)}
+                </p>
+              </>
             )}
             <button
               type="button"
               className="ai-btn ai-btn-primary pi-analyse-btn"
-              disabled={loading || !canRunAnalysis}
+              disabled={loading || !canRunAnalysis || !hasExactPropertySubject}
               onClick={runAnalysis}
               data-testid="analyse-property-cta"
             >
@@ -796,9 +921,7 @@ const PropertyIntelligence = () => {
                 ? 'Analysing…'
                 : scenarioStale
                   ? 'Recalculate to apply these changes'
-                  : decisionJob === 'LET_INVEST'
-                    ? 'Investigate property'
-                    : 'Analyse Property'}
+                  : 'Analyse Property'}
             </button>
           </div>
         ) : null}
@@ -853,7 +976,7 @@ const PropertyIntelligence = () => {
         )}
         {historyView && (
           <p className="pi-snapshot-banner" data-testid="results-snapshot-banner" role="status">
-            Saved snapshot — historical analysis, not a newly generated result.
+            Viewing a saved snapshot — historical analysis, not a newly generated result.
           </p>
         )}
         <PropertyHeader
@@ -861,7 +984,7 @@ const PropertyIntelligence = () => {
           propertyType={sanitizedType}
           originLabel={originLabel}
           relationshipHint={relationshipHint}
-          uprn={decisionJob === 'LET_INVEST' ? null : (accessContext?.uprn || preview?.uprn)}
+          uprn={accessContext?.uprn || preview?.uprn}
           onChangeProperty={changeProperty}
           compact
           sticky
@@ -895,11 +1018,18 @@ const PropertyIntelligence = () => {
                 Recalculate to apply these changes. The results below still belong to the previous scenario.
               </p>
             )}
-            <DecisionJobSelector
-              value={decisionJob}
-              onChange={handleDecisionJobChange}
-              disabled={loading}
-            />
+            {(decisionJob === 'BUY' || decisionJob === 'SELL') && (
+              <DecisionJobSelector
+                value={decisionJob}
+                onChange={handleDecisionJobChange}
+                disabled={loading}
+              />
+            )}
+            {decisionJob === 'LET_INVEST' && (
+              <p className="pi-let-job-chip-title" data-testid="let-invest-job-chip">
+                Let / Invest assessment
+              </p>
+            )}
             <div ref={financeFormRef} data-testid="finance-form-anchor">
               <FinanceScenarioForm
                 form={financeScenario}
@@ -921,7 +1051,7 @@ const PropertyIntelligence = () => {
             <button
               type="button"
               className="ai-btn ai-btn-primary pi-analyse-btn"
-              disabled={loading || !canRunAnalysis || !decisionJob}
+              disabled={loading || !canRunAnalysis || !decisionJob || !hasExactPropertySubject}
               onClick={runAnalysis}
             >
               {loading ? 'Analysing…' : 'Recalculate'}
@@ -932,21 +1062,55 @@ const PropertyIntelligence = () => {
     );
   };
 
-  const findingProperty = !report && !preview;
-  const pageTitle = findingProperty ? 'Find a property' : '';
-  const pageSubtitle = findingProperty
-    ? (hasLookupMatches
-      ? 'Select the exact property.'
-      : 'What property would you like to investigate?')
-    : '';
+  const pageTitle = advisorAssessmentTitle(decisionJob);
+  const pageSubtitle = report
+    ? (historyView
+      ? 'Saved snapshot — historical analysis.'
+      : 'Review the assessment results for this property.')
+    : hasLookupMatches && !preview
+      ? 'Select the exact property to continue.'
+      : preview
+        ? (decisionJob === 'BUY'
+          ? 'Confirm this property, then enter your buy assumptions.'
+          : decisionJob === 'SELL'
+            ? 'Confirm this property, then enter your sell assumptions.'
+            : 'Confirm this property, then enter your investment assumptions.')
+        : 'Enter a UK address or postcode, then select the exact property.';
+
+  useAiPageMeta(pageTitle, pageSubtitle);
+
+  const progress = journeyProgressStates({ hasExactPropertySubject, report });
 
   return (
-    <AiWorkspaceLayout
-      title={pageTitle}
-      subtitle={pageSubtitle}
-    >
+    <div className="pi-journey" data-testid="pi-journey">
+      {isAuthenticated && (
+        <nav
+          className="pi-progress"
+          aria-label="Assessment progress"
+          data-testid="pi-progress"
+        >
+          <ol className="pi-progress-list">
+            {JOURNEY_STEPS.map((step, index) => {
+              const state = progress[step.id];
+              return (
+                <li
+                  key={step.id}
+                  className={`pi-progress-step is-${state}`}
+                  data-testid={`pi-progress-${step.id}`}
+                  data-state={state}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                >
+                  <span className="pi-progress-index" aria-hidden="true">{index + 1}</span>
+                  <span className="pi-progress-label">{step.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
+
       {!isAuthenticated && (
-        <div className="ai-empty-state">
+        <div className="ai-empty-state pi-empty-signin">
           <FaBrain className="ai-empty-state-icon" />
           <p>Sign in to analyse a UK property.</p>
           <Link to="/login" state={{ from: '/ai-services/property-intelligence' }} className="ai-btn ai-btn-primary">
@@ -956,13 +1120,23 @@ const PropertyIntelligence = () => {
       )}
 
       {isAuthenticated && !report && !preview && (
-        <div className="pi-selector pi-selector--workspace">
-          <section className="pi-uk-lookup pi-uk-lookup--primary" aria-label="Find a property" ref={ukLookupRef}>
-            <form className="pi-uk-search-form" onSubmit={runUkLookup} noValidate>
+        <div className="pi-selector ai-panel pi-selector--workspace pi-selector--address-first" data-testid="pi-address-first">
+          <section className="pi-uk-lookup pi-uk-lookup--primary" aria-labelledby="pi-uk-lookup-heading" ref={ukLookupRef}>
+            <div className="pi-uk-lookup-header">
+              <FaGlobeEurope aria-hidden />
+              <div>
+                <h2 id="pi-uk-lookup-heading">UK address or postcode</h2>
+              </div>
+            </div>
+            <form
+              className="pi-uk-search-form"
+              onSubmit={(event) => runUkLookup(event, { source: 'user' })}
+              noValidate
+            >
               <input
                 type="text"
                 className="pi-search-input pi-uk-search-input"
-                placeholder="e.g. B1 2UJ or Flat 301, Marks Street, B1 2UJ"
+                placeholder="Full address or postcode — e.g. Flat 2, 10 Marks Street, B1 2UJ"
                 value={ukQuery}
                 onChange={(e) => {
                   setUkQuery(e.target.value);
@@ -984,7 +1158,7 @@ const PropertyIntelligence = () => {
             {ukSearching && (
               <div className="pi-uk-status pi-uk-status-loading" role="status" aria-live="polite">
                 <span className="ai-spinner pi-uk-spinner" aria-hidden />
-                Searching for matching properties…
+                Searching for matching UK addresses…
               </div>
             )}
 
@@ -1012,9 +1186,9 @@ const PropertyIntelligence = () => {
             {!ukSearching && lookupResult && hasLookupMatches && !preview && (
               <ExactPropertyPicker
                 postcodeLabel={
-                  postcodeAreaMode
-                    ? lookupResult.postcodeIntelligence?.postcode || null
-                    : null
+                  lookupResult.normalizedSearch?.postcode
+                  || lookupResult.postcodeIntelligence?.postcode
+                  || null
                 }
                 internal={lookupResult.internal || []}
                 externalMatches={lookupResult.external?.matches || []}
@@ -1030,9 +1204,11 @@ const PropertyIntelligence = () => {
             )}
 
             {!ukSearching && lookupResult?.external?.available === false && lookupResult?.internal?.length > 0 && !preview && (
-              <p className="pi-tab-hint">
-                {lookupResult.internal.length} property match{lookupResult.internal.length === 1 ? '' : 'es'} on our platform.
-                Select one above to analyse — UK address lookup is optional right now.
+              <p className="pi-tab-hint" data-testid="platform-matches-without-uk-lookup">
+                {lookupResult.internal.length} platform listing
+                {lookupResult.internal.length === 1 ? '' : 's'} matched this search.
+                UK address lookup is unavailable right now — you can still select a listing below,
+                or try address search again later.
               </p>
             )}
 
@@ -1040,30 +1216,11 @@ const PropertyIntelligence = () => {
               <div className="pi-uk-status pi-uk-status-warn" role="status" data-testid="external-lookup-unavailable">
                 <strong>UK address lookup is temporarily unavailable</strong>
                 <p>
-                  We could not look up UK addresses right now. You can still analyse marketplace
-                  listings on this platform, or try the search again later.
+                  We could not retrieve UK addresses right now
+                  {lookupResult.external?.reason ? ` (${sanitizeIntelligenceError(lookupResult.external.reason, { kind: 'lookup' })})` : ''}.
+                  You can still browse marketplace listings on this platform, or try Search again later.
                 </p>
               </div>
-            )}
-
-            {!ukSearching && lookupResult?.external?.available === false && !lookupResult?.internal?.length && (browseCount ?? 0) > 0 && (
-              <p className="pi-uk-browse-hint">
-                No exact property matches yet — you can still browse{' '}
-                <strong>{browseCount}+ marketplace listings</strong>{' '}
-                <button type="button" className="pi-inline-link" onClick={() => setBrowseExpanded(true)}>
-                  below
-                </button>
-                .
-              </p>
-            )}
-
-            {!ukSearching && lookupResult?.normalizedSearch?.searchAddress && !preview && (
-              <p className="pi-normalized-search">
-                Searched as: <strong>{lookupResult.normalizedSearch.searchAddress}</strong>
-                {lookupResult.normalizedSearch.postcode
-                  ? ` · Postcode ${lookupResult.normalizedSearch.postcode}`
-                  : ''}
-              </p>
             )}
 
             {!ukSearching
@@ -1083,44 +1240,50 @@ const PropertyIntelligence = () => {
                   <strong>No exact property matches found.</strong>
                 </p>
                 <p>
-                  Refine the address search (include building name, flat number, and postcode), or browse
-                  approved listings below. Area market context is not a selected property.
+                  Refine the address (include building, flat and postcode). An area market snapshot
+                  is not a selected property.
                 </p>
-              </div>
-            )}
-
-            {resolvingExternal && (
-              <p className="ai-insight-meta" role="status" data-testid="resolving-external">
-                Confirming the selected UK address…
-              </p>
-            )}
-
-            {recentSubjects.length > 0 && !preview && (
-              <div className="pi-lookup-section pi-recent-lookups">
-                <h3 className="pi-lookup-section-title">Recent properties</h3>
-                <div className="pi-recent-rows">
-                  {recentSubjects.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`pi-recent-row ${selectedSubjectId === s.id ? 'selected' : ''}`}
-                      onClick={() => selectRecentSubject(s.id)}
-                    >
-                      <strong>{s.address}</strong>
-                      <span>Continue</span>
-                    </button>
-                  ))}
+                <div className="pi-empty-actions">
+                  <button
+                    type="button"
+                    className="ai-btn ai-btn-ghost"
+                    onClick={() => setBrowseExpanded(true)}
+                    data-testid="browse-listings-optional"
+                  >
+                    Use a platform listing instead{browseCount != null ? ` (${browseCount})` : ''}
+                  </button>
                 </div>
               </div>
             )}
-            </div>
+
+            {!ukSearching && !preview && postcodeFallbackOffered && postcodeFallbackValue && (
+              <div className="pi-postcode-fallback" data-testid="postcode-wide-fallback" role="status">
+                <p>
+                  No usable match for that full address. You can search every returned address in{' '}
+                  <strong>{postcodeFallbackValue}</strong> — this uses another address-provider
+                  lookup.
+                </p>
+                <button
+                  type="button"
+                  className="ai-btn ai-btn-ghost"
+                  disabled={ukSearching || resolvingExternal}
+                  onClick={() => runUkLookup(null, {
+                    source: 'postcode_fallback',
+                    queryOverride: postcodeFallbackValue,
+                  })}
+                  data-testid="postcode-wide-fallback-button"
+                >
+                  Search all addresses in {postcodeFallbackValue}
+                </button>
+              </div>
+            )}
 
             {!ukSearching && lookupResult?.postcodeIntelligence?.success && (
-              <details className="pi-area-context-fold" data-testid="area-context-fold">
-                <summary>Area market context</summary>
-                <p className="pi-muted">
-                  Local market snapshot for this postcode. This is not the analysis of a specific property.
-                </p>
+              <details
+                className="pi-area-secondary pi-area-context-fold"
+                data-testid="area-context-fold"
+              >
+                <summary>Area market snapshot (optional)</summary>
                 <PostcodeIntelligencePanel
                   intelligence={lookupResult.postcodeIntelligence}
                   mode={preview ? 'secondary' : 'primary'}
@@ -1129,16 +1292,32 @@ const PropertyIntelligence = () => {
                 />
               </details>
             )}
+
+            {officialPostcode && (
+              <OfficialAreaEvidencePanel
+                evidence={officialAreaEvidence}
+                loading={officialAreaLoading}
+                error={officialAreaError}
+              />
+            )}
+
+            {resolvingExternal && (
+              <p className="ai-insight-meta" role="status" data-testid="resolving-external">
+                Confirming the selected UK address…
+              </p>
+            )}
+            </div>
           </section>
 
-          {!showBrowseSection && (
+          {lookupResult?.external?.available === false && !lookupResult?.internal?.length && !showBrowseSection && (
             <div className="pi-browse-collapsed">
               <button
                 type="button"
                 className="ai-btn ai-btn-ghost"
                 onClick={() => setBrowseExpanded(true)}
+                data-testid="browse-listings-optional"
               >
-                Browse listings{browseCount != null ? ` (${browseCount})` : ''}
+                Use a platform listing instead{browseCount != null ? ` (${browseCount})` : ''}
               </button>
             </div>
           )}
@@ -1146,7 +1325,7 @@ const PropertyIntelligence = () => {
           {showBrowseSection && (
             <>
           <div className="pi-section-divider">
-            <span>or choose from your account</span>
+            <span>or use a platform listing</span>
           </div>
 
           <h2 className="pi-browse-heading">Browse listings</h2>
@@ -1169,6 +1348,7 @@ const PropertyIntelligence = () => {
                     setPreview(null);
                     setAccessContext(null);
                     setReport(null);
+                    setDecisionJob(null);
                     setHistory([]);
                     resetFinanceScenario();
                   }}
@@ -1215,7 +1395,11 @@ const PropertyIntelligence = () => {
                 <div>
                   <strong>{p.title}</strong>
                   <p className="ai-insight-meta" style={{ margin: 0 }}>
-                    #{p.id} · {p.address_display || p.city} · {p.property_type}
+                    #{p.id}
+                    {' · '}
+                    {dedupeAddressDisplay(p.address_display || p.city || '') || 'Address unknown'}
+                    {' · '}
+                    {sanitizePropertyTypeDisplay(p.property_type) || 'Unknown'}
                     {activeTab === 'browse' && p.price ? ` · ${fmt(p.price)}` : ''}
                   </p>
                 </div>
@@ -1254,7 +1438,7 @@ const PropertyIntelligence = () => {
 
       {loading && (
         <div className="pi-loading-stages">
-          {investigationStages(decisionJob).map((s, i) => (
+          {STAGES.map((s, i) => (
             <div key={s.id} className={`pi-stage ${i < stageIndex ? 'done' : i === stageIndex ? 'active' : ''}`}>
               <span className="pi-stage-dot" />
               {s.label}
@@ -1296,34 +1480,12 @@ const PropertyIntelligence = () => {
               report={report}
               listingSubject={listingSubject}
               snapshotView={historyView}
-              analysisHistory={history}
-              onOpenAnalysis={loadHistoricalAnalysis}
-              legalDocuments={decisionJob === 'LET_INVEST' ? (
-                <LegalTitleEvidencePanel
-                  key={`legal-case-${selectedId || ''}-${selectedSubjectId || ''}`}
-                  enabled
-                  propertyId={selectedId}
-                  subjectId={selectedSubjectId}
-                />
-              ) : null}
               onFocusUnderwritingInput={(key) => {
                 setScenarioOpen(true);
                 handleFocusUnderwritingInput(key);
               }}
               onEditListing={handleEditListing}
-              afterPropertyCase={decisionJob === 'LET_INVEST' ? (
-                <WhatIfPanel
-                  preview={preview}
-                  report={report}
-                  propertyId={selectedId}
-                  subjectId={selectedSubjectId}
-                  analysisId={analysisId}
-                  baselinePayload={baselineFinancePayload}
-                  listingSubject={listingSubject}
-                />
-              ) : null}
             />
-            {decisionJob !== 'LET_INVEST' && (
             <WhatIfPanel
               preview={preview}
               report={report}
@@ -1333,11 +1495,17 @@ const PropertyIntelligence = () => {
               baselinePayload={baselineFinancePayload}
               listingSubject={listingSubject}
             />
+            {officialPostcode && (
+              <OfficialAreaEvidencePanel
+                evidence={officialAreaEvidence}
+                loading={officialAreaLoading}
+                error={officialAreaError}
+              />
             )}
           </div>
         </div>
       )}
-    </AiWorkspaceLayout>
+    </div>
   );
 };
 

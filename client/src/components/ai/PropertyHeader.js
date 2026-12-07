@@ -8,6 +8,7 @@ import './PropertyHeader.css';
 export default function PropertyHeader({
   address,
   propertyType = null,
+  floorArea = null,
   originLabel = null,
   relationshipHint = null,
   uprn = null,
@@ -15,6 +16,15 @@ export default function PropertyHeader({
   compact = false,
   sticky = false,
 }) {
+  const typeLabel = propertyType || (compact ? 'Unknown type' : null);
+  const areaLabel = floorArea == null || floorArea === ''
+    ? (compact ? 'Floor area unknown' : null)
+    : floorArea;
+  const refLabel = uprn != null && uprn !== '' ? `Ref ${uprn}` : null;
+  const metaBits = compact
+    ? [typeLabel, areaLabel, refLabel].filter(Boolean)
+    : [propertyType, refLabel].filter(Boolean);
+
   return (
     <header
       className={`pi-property-header${compact ? ' pi-property-header--compact' : ''}${sticky ? ' pi-property-header--sticky' : ''}`}
@@ -28,9 +38,7 @@ export default function PropertyHeader({
           {address || 'Selected property'}
         </h2>
         <p className="pi-property-header-meta" data-testid="property-header-meta">
-          {[propertyType, uprn != null && uprn !== '' ? `Ref ${uprn}` : null]
-            .filter(Boolean)
-            .join(' · ') || 'Exact property selected'}
+          {metaBits.join(' · ') || 'Exact property selected'}
         </p>
         {(originLabel || relationshipHint) && (
           <p className="pi-property-header-evidence" data-testid="property-header-origin">

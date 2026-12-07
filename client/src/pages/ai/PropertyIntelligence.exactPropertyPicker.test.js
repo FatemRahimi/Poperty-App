@@ -18,7 +18,7 @@ describe('Exact property picker — Property Intelligence wiring', () => {
     expect(piSrc).toMatch(/hasLookupMatches && !preview/);
     expect(piSrc).toMatch(/selected-property-confirmation/);
     expect(piSrc).toMatch(/property-confirm-boundary/);
-    expect(piSrc).toMatch(/This is the property we'll investigate/);
+    expect(piSrc).toMatch(/This is the exact property you are about to analyse/);
   });
 
   test('postcode alone never auto-selects a subject', () => {
@@ -28,12 +28,14 @@ describe('Exact property picker — Property Intelligence wiring', () => {
     expect(piSrc).not.toMatch(/autoSelect|auto_select|firstMatch/);
   });
 
-  test('job selector appears only inside selected-property confirmation', () => {
+  test('LET finances appear only inside selected-property confirmation', () => {
     const panelStart = piSrc.indexOf('data-testid="selected-property-confirmation"');
     const panelFn = piSrc.indexOf('const renderPreAnalyseWorkspace');
+    const letChip = piSrc.indexOf('data-testid="let-invest-job-chip"');
     expect(panelStart).toBeGreaterThan(panelFn);
-    expect(piSrc.indexOf('<DecisionJobSelector')).toBeGreaterThan(panelStart);
+    expect(letChip).toBeGreaterThan(panelStart);
     expect(piSrc).toMatch(/hasExactPropertySubject && !report && renderPreAnalyseWorkspace/);
+    expect(piSrc).toMatch(/DEFAULT_NEW_ANALYSIS_JOB/);
   });
 
   test('Change property clears analysis state and returns to selection', () => {
@@ -47,13 +49,16 @@ describe('Exact property picker — Property Intelligence wiring', () => {
   test('no-match state does not enter property workflow', () => {
     expect(piSrc).toMatch(/no-exact-property-matches/);
     expect(piSrc).toMatch(/No exact property matches found/);
-    expect(piSrc).toMatch(/Area market context is not a selected property/);
+    expect(piSrc).toMatch(/area market snapshot\s+is not a selected property/i);
   });
 
   test('picker copy avoids provider jargon and UPRN-first identity', () => {
-    expect(pickerSrc).toMatch(/Select the exact property/);
-    expect(pickerSrc).toMatch(/Property matches/);
+    expect(pickerSrc).toMatch(/Select the property/);
+    expect(pickerSrc).toMatch(/Platform listings/);
     expect(pickerSrc).toMatch(/UK address \/ unit matches/);
+    expect(pickerSrc).toMatch(/epp-address-filter/);
+    expect(pickerSrc).toMatch(/epp-dropdown/);
+    expect(pickerSrc).toMatch(/role="combobox"/);
     expect(pickerSrc).not.toMatch(/PropertyData/);
     expect(pickerSrc).not.toMatch(/Your listing/);
     expect(pickerSrc).toMatch(/epp-uprn-secondary/);
@@ -72,8 +77,37 @@ describe('Exact property picker — Property Intelligence wiring', () => {
   test('does not invent autocomplete or fabricate flats', () => {
     expect(piSrc).not.toMatch(/Ideal Postcodes|getAddress|loqate/i);
     expect(piSrc).not.toMatch(/address-autocomplete|typeaheadProvider|onKeyUp.*lookup/i);
-    expect(pickerSrc).toMatch(/Can&apos;t see the exact property\? Search using the full address/);
+    expect(pickerSrc).toMatch(/Filter by flat, building or street/);
     expect(pickerSrc).not.toMatch(/fabricat|inventedFlat|syntheticUnit/i);
+  });
+
+  test('browse cards sanitise property types and dedupe address display only', () => {
+    expect(piSrc).toMatch(/sanitizePropertyTypeDisplay\(p\.property_type\)/);
+    expect(piSrc).toMatch(/dedupeAddressDisplay\(p\.address_display/);
+    expect(piSrc).toMatch(/showBrowseSection = browseExpanded && !hasExactPropertySubject/);
+    expect(piSrc).toMatch(/setBrowseExpanded\(false\)/);
+    expect(piSrc).toMatch(/setBrowseExpanded\(true\)/);
+  });
+
+  test('one-time ?uk= arrival lookup is guarded and never auto-resolves', () => {
+    expect(piSrc).toMatch(/claimUkArrivalLookup/);
+    expect(piSrc).toMatch(/source: 'arrival'/);
+    expect(piSrc).toMatch(/never auto-resolves a subject/i);
+    expect(piSrc).toMatch(/pi-address-first/);
+    const guardSrc = fs.readFileSync(
+      path.join(__dirname, '../../services/providerSearchGuard.js'),
+      'utf8'
+    );
+    expect(guardSrc).toMatch(/claimUkArrivalLookup/);
+    expect(guardSrc).toMatch(/resetUkArrivalLookupsForTests/);
+  });
+
+  test('explicit postcode-wide fallback is user-triggered only', () => {
+    expect(piSrc).toMatch(/shouldOfferPostcodeWideFallback/);
+    expect(piSrc).toMatch(/postcode-wide-fallback/);
+    expect(piSrc).toMatch(/source: 'postcode_fallback'/);
+    expect(piSrc).toMatch(/queryOverride/);
+    expect(piSrc).not.toMatch(/postcode_fallback[\s\S]{0,80}claimUkArrivalLookup/);
   });
 
   test('Phase 1 area mode wiring remains intact', () => {

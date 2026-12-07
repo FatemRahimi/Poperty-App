@@ -1762,9 +1762,7 @@ describe('IntelligenceReport residential decision workspace', () => {
       />
     );
     expect(screen.getByTestId('decision-workspace')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-context-headline')).toHaveTextContent('Purchase conclusion not available yet');
-    expect(screen.getByTestId('purchase-conclusion')).toHaveTextContent('Purchase conclusion not available yet');
-    expect(screen.getByTestId('hero-decision-job')).not.toHaveTextContent(/^Buy$/);
+    expect(screen.getByTestId('decision-context-headline')).toHaveTextContent('BUY');
     expect(screen.getByTestId('buy-no-landlord-conclusion')).toBeInTheDocument();
     expect(screen.queryByTestId('hero-landlord-fit')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-intelligence')).not.toBeInTheDocument();
@@ -1853,40 +1851,6 @@ describe('IntelligenceReport residential decision workspace', () => {
     expect(screen.getByTestId('hero-landlord-fit')).toHaveTextContent('71/100');
     expect(screen.getByTestId('workspace-metric-noi')).toHaveTextContent('Not assessed');
     expect(screen.getByTestId('workspace-metric-noi')).not.toHaveTextContent('£0');
-  });
-
-  test('BUY renders a supplied comparison and does not invent one when it is absent', () => {
-    const { rerender } = render(
-      <IntelligenceReport
-        report={{
-          ...workspaceReport('BUY'),
-          buyDecision: { buyRecommendation: null },
-          buyComparison: {
-            conclusion: 'No purchase winner is determined from the current evidence.',
-            subjects: [{ id: 'a', label: 'Property A' }, { id: 'b', label: 'Property B' }],
-            columns: [{ id: 'askingPrice', label: 'Asking price', a: '£280,000', b: '£300,000' }],
-            observations: [{
-              id: 'asking_price_difference',
-              title: 'Price',
-              statement: 'Property A\'s asking price is £20,000 lower.',
-              limitation: 'This does not establish better value.',
-            }],
-          },
-        }}
-      />
-    );
-    expect(screen.getByTestId('buy-comparison-conclusion')).toHaveTextContent('No purchase winner');
-    expect(screen.getByTestId('buy-comparison-observation-asking_price_difference')).toHaveTextContent('does not establish better value');
-
-    rerender(
-      <IntelligenceReport
-        report={{
-          ...workspaceReport('BUY'),
-          buyDecision: { buyRecommendation: null },
-        }}
-      />
-    );
-    expect(screen.queryByTestId('buy-comparison')).not.toBeInTheDocument();
   });
 
   test('SELL workspace does not invent sell methodology', () => {

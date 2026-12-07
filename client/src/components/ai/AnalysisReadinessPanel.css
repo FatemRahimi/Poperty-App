@@ -2,8 +2,8 @@
   margin: 0.85rem 0 1rem;
   padding: 0.85rem 1rem;
   border-radius: 12px;
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: rgba(14, 22, 36, 0.8);
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
   max-width: 100%;
   overflow-x: hidden;
   box-sizing: border-box;
@@ -12,7 +12,7 @@
 .pi-readiness-heading {
   margin: 0 0 0.55rem;
   font-size: 0.92rem;
-  color: #e2e8f0;
+  color: #0f172a;
 }
 
 .pi-readiness-list {
@@ -31,12 +31,13 @@
   align-items: baseline;
   padding: 0.4rem 0.5rem;
   border-radius: 8px;
-  background: #0f1623;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
 }
 
 .pi-readiness-label {
   font-weight: 650;
-  color: #f1f5f9;
+  color: #0f172a;
   font-size: 0.88rem;
 }
 
@@ -48,16 +49,16 @@
 }
 
 .pi-readiness-row--ready .pi-readiness-status {
-  color: #6ee7b7;
+  color: #0f766e;
 }
 
 .pi-readiness-row--needs .pi-readiness-status {
-  color: #fbbf24;
+  color: #b45309;
 }
 
 .pi-readiness-detail {
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 @media (max-width: 640px) {

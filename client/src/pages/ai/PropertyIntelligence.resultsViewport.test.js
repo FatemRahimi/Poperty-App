@@ -23,12 +23,16 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 jest.mock('../../components/ai/LegalTitleEvidencePanel', () => () => null);
 jest.mock('../../components/ai/WhatIfPanel', () => () => <div data-testid="whatif-panel" />);
@@ -44,6 +48,7 @@ jest.mock('../../components/ai/IntelligenceReport', () => {
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -61,6 +66,7 @@ jest.mock('../../services/aiService', () => ({
 
 import {
   searchIntelligenceProperties,
+  lookupIntelligenceProperties,
   fetchPropertyPreview,
   fetchPropertyAnalysisHistory,
   fetchRecentSubjectLookups,
@@ -131,10 +137,18 @@ async function openListing() {
       propertyId: 42,
     },
   });
+  lookupIntelligenceProperties.mockResolvedValue({
+    success: true,
+    internal: [],
+    external: { available: true, matches: [] },
+    postcodeIntelligence: null,
+  });
   renderPI();
-  await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
+  await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+  await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+  await userEvent.click(await screen.findByTestId('browse-listings-optional'));
   await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
-  await userEvent.click(await screen.findByTestId('decision-job-LET_INVEST'));
+  expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
 }
 
 describe('Property Intelligence results-first viewport (Step 7 P1)', () => {

@@ -22,18 +22,23 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div>
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 jest.mock('../../components/ai/LegalTitleEvidencePanel', () => () => null);
 
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -57,6 +62,7 @@ import {
   fetchRecentSubjectLookups,
   getSubjectPropertyAttributes,
 } from '../../services/aiService';
+import { resetUkArrivalLookupsForTests } from '../../services/providerSearchGuard';
 import PropertyIntelligence from './PropertyIntelligence';
 
 const AREA = {
@@ -117,6 +123,7 @@ describe('Exact property and unit discovery', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetUkArrivalLookupsForTests();
     searchIntelligenceProperties.mockResolvedValue({ properties: [] });
     fetchRecentSubjectLookups.mockResolvedValue({ subjects: [] });
     fetchSubjectAnalysisHistory.mockResolvedValue({ history: [] });
@@ -132,13 +139,16 @@ describe('Exact property and unit discovery', () => {
     });
     renderPI();
     await searchUk('B1 2AB');
-    expect(await screen.findByRole('heading', { name: /Select the exact property/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Select the property/i })).toBeInTheDocument();
     expect(screen.getByTestId('epp-uk-100000000001')).toHaveTextContent('FLAT 1');
     expect(screen.getByTestId('epp-uk-100000000002')).toHaveTextContent('FLAT 2');
     expect(screen.getByTestId('epp-uk-100000000001')).not.toHaveTextContent('FLAT 2');
-    expect(screen.getByTestId('epp-building-shell-group')).toHaveTextContent('51, EXAMPLE ROAD');
+    expect(screen.getByTestId('epp-uk-100000000099')).toHaveAttribute('data-kind', 'shell');
+    expect(screen.getByTestId('epp-uk-100000000099')).toHaveTextContent(/51,\s*EXAMPLE ROAD/i);
+    expect(screen.getByTestId('epp-building-shell-group')).toHaveTextContent(/Building \/ shell/i);
     expect(resolveIntelligenceSubject).not.toHaveBeenCalled();
     expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Browse listings' })).not.toBeInTheDocument();
     const fold = screen.getByTestId('area-context-fold');
     expect(fold.open).toBe(false);
@@ -178,17 +188,15 @@ describe('Exact property and unit discovery', () => {
     });
     expect(await screen.findByTestId('property-header-address')).toHaveTextContent(FLAT_2.address);
     expect(screen.getByTestId('property-confirm-boundary')).toHaveTextContent(
-      "This is the property we'll investigate."
+      /exact property you are about to analyse/i
     );
-    expect(screen.getByTestId('property-header-meta')).not.toHaveTextContent(FLAT_2.uprn);
-    const identity = screen.getByTestId('exact-identity-details');
-    expect(identity.open).toBe(false);
-    expect(identity).toHaveTextContent(`Reference ${FLAT_2.uprn}`);
-    expect(identity).not.toHaveTextContent(FLAT_1.uprn);
-    expect(screen.getByTestId('decision-job-BUY')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-LET_INVEST')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-SELL')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'What are you considering?' })).toBeInTheDocument();
+    // UPRN stays secondary to the address (Ref …), never the primary identity line.
+    expect(screen.getByTestId('property-header-address')).not.toHaveTextContent(FLAT_2.uprn);
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(`Ref ${FLAT_2.uprn}`);
+    expect(screen.getByTestId('property-header-meta')).not.toHaveTextContent(FLAT_1.uprn);
+    expect(screen.getByTestId('let-invest-job-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('finance-form-anchor')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
   });
 
   test('a named flat that was not confirmed does not become the building', async () => {
@@ -205,7 +213,7 @@ describe('Exact property and unit discovery', () => {
     renderPI();
     await searchUk('Flat 7, 51 Example Road, B1 2AB');
     expect(await screen.findByTestId('epp-named-unit-warning')).toHaveTextContent(
-      /couldn't confirm that exact flat/i
+      /named unit was not confirmed/i
     );
     expect(resolveIntelligenceSubject).not.toHaveBeenCalled();
     expect(screen.queryByTestId('selected-property-confirmation')).not.toBeInTheDocument();

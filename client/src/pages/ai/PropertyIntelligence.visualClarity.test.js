@@ -18,20 +18,26 @@ describe('Property Intelligence UI/UX visual clarity presentation', () => {
     path.join(__dirname, '../../components/ai/FinanceScenarioForm.js'),
     'utf8'
   );
-  const hubSrc = fs.readFileSync(path.join(__dirname, 'AiHub.js'), 'utf8');
+  const hubSrc = fs.readFileSync(path.join(__dirname, 'AiInvestor.js'), 'utf8');
   const navSrc = fs.readFileSync(
     path.join(__dirname, '../../config/aiNavigation.js'),
     'utf8'
   );
+  const investmentAnalystSrc = fs.readFileSync(
+    path.join(__dirname, 'InvestmentAnalyst.js'),
+    'utf8'
+  );
 
-  test('discovery is one job: find a property, without a step rail', () => {
-    expect(piSrc).toMatch(/Find a property/);
-    expect(piSrc).toMatch(/What property would you like to investigate\?/);
-    expect(piSrc).toMatch(/aria-label="UK address or postcode"/);
+  test('landing leads with UK address search as the primary action', () => {
+    expect(piSrc).toMatch(/pi-address-first/);
+    expect(piSrc).toMatch(/Enter a UK address or postcode, then select the exact property/);
+    expect(piSrc).toMatch(/UK address or postcode/);
+    expect(piSrc).toMatch(/pi-progress/);
+    expect(piSrc).toMatch(/advisorAssessmentTitle/);
+    expect(piSrc).toMatch(/journeyProgressStates/);
     expect(piSrc).not.toMatch(/How Property Intelligence works/);
-    expect(piSrc).not.toMatch(/pi-step-rail/);
-    expect(piSrc).not.toMatch(/Understand a property before you make a decision/);
-    expect(piSrc).not.toMatch(/Search by UK address or postcode/);
+    expect(piSrc).not.toMatch(/pi-landing-intro/);
+    expect(piSrc).not.toMatch(/recent-uk-lookups/);
   });
 
   test('selected property and Analyse CTA remain dominant labels', () => {
@@ -69,18 +75,15 @@ describe('Property Intelligence UI/UX visual clarity presentation', () => {
     expect(formSrc).toMatch(/let-underwriting-unlock-guide/);
   });
 
-  test('AI hub starts by finding a property and keeps helper tools secondary', () => {
-    expect(hubSrc).toMatch(/Find a property/);
-    expect(hubSrc).toMatch(/What property would you like to investigate\?/);
-    expect(hubSrc).toMatch(/Enter address or postcode/);
-    expect(hubSrc).not.toMatch(/Intelligence suite/);
-    expect(hubSrc).not.toMatch(/Quick tools/);
-    expect(hubSrc).not.toMatch(/Investment Analyst/);
-    expect(navSrc).toMatch(/label: 'Home'/);
-    expect(navSrc).toMatch(/disclosure: true/);
-    expect(navSrc).toMatch(/group: 'More tools'/);
-    expect(navSrc).not.toMatch(/group: 'Advanced tools'/);
-    expect(navSrc).not.toMatch(/hint: 'Property-specific'/);
-    expect(navSrc).not.toMatch(/hint: 'Numbers only'/);
+  test('AI hub and nav keep Property Intelligence entry; Investment Analyst stays numbers-only', () => {
+    expect(hubSrc).toMatch(/\/ai-services\/property-intelligence\?decisionJob=LET_INVEST/);
+    expect(hubSrc).toMatch(/Analyse Property/);
+    expect(navSrc).toMatch(/AI_SECONDARY_TOOLS/);
+    expect(navSrc).toMatch(/label: 'AI Investor'/);
+    expect(navSrc).toMatch(/\/ai-services\/investment-analyst/);
+    expect(navSrc).not.toMatch(/group: 'More tools'/);
+    expect(investmentAnalystSrc).toMatch(/Numbers-only calculator/);
+    expect(investmentAnalystSrc).toMatch(/not a property-specific intelligence workflow/);
+    expect(investmentAnalystSrc).toMatch(/Property Intelligence/);
   });
 });

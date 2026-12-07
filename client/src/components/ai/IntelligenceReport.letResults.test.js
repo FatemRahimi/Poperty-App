@@ -58,18 +58,21 @@ function letReport({ workspace = {}, ...report } = {}) {
 }
 
 describe('LET / INVEST decision-first results IA (Step 5)', () => {
-  test('LET result opens a property case instead of a landlord-fit hero', () => {
-    render(<IntelligenceReport report={letReport()} />);
-    const propertyCase = screen.getByTestId('property-case');
-    expect(propertyCase).toHaveTextContent('1 Test Street');
-    expect(screen.getByTestId('case-goal')).toHaveTextContent('Buy to let');
-    expect(screen.getByTestId('decision-summary-text')).toHaveTextContent(
-      'Fit is mixed because cash flow is negative while gross yield is assessed.'
+  test('LET result leads with assessment context, not the fit score as the answer', () => {
+    const { container } = render(
+      <IntelligenceReport report={letReport()} />
     );
-    expect(propertyCase).not.toHaveTextContent('58/100');
-    expect(propertyCase).not.toHaveTextContent('Evidence strength');
-    expect(propertyCase).not.toHaveTextContent(/good investment|don't buy|bad investment|\bavoid\b|\bproceed\b/i);
-    expect(screen.queryByTestId('decision-matters')).not.toBeInTheDocument();
+    const hero = container.querySelector('.pi-report-hero');
+    const heading = hero.querySelector('h2');
+    const fit = screen.getByTestId('hero-landlord-fit');
+    expect(hero).toHaveClass('pi-report-hero--let');
+    expect(hero).toHaveTextContent('LET / INVEST assessment');
+    expect(heading).toHaveTextContent('Investment assessment');
+    expect(heading.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fit).toHaveTextContent('58/100');
+    expect(fit).toHaveTextContent('not confidence');
+    expect(fit).not.toHaveTextContent(/buy|avoid|good investment/i);
+    expect(fit.querySelector('strong').textContent).not.toMatch(/confidence/i);
   });
 
   test('landlord fit stays visible and is not presented as confidence or full coverage', () => {
@@ -175,7 +178,7 @@ describe('LET / INVEST decision-first results IA (Step 5)', () => {
     expect(screen.getByTestId('workspace-metric-netYield')).toHaveTextContent('Not assessed');
     expect(screen.getByTestId('gross-yield-orientation-note')).toHaveTextContent(/early orientation/i);
     expect(screen.getByTestId('let-limitations')).toBeInTheDocument();
-    expect(screen.getByTestId('underwriting-input-vacancyAssumption')).toHaveTextContent('Vacancy assumption');
+    expect(screen.getByTestId('underwriting-input-vacancyAssumption')).toHaveTextContent('Your input');
   });
 
   test('scenario purchase price stays distinct from listing asking, and listing labels require provenance', () => {
@@ -270,16 +273,15 @@ describe('LET / INVEST decision-first results IA (Step 5)', () => {
         })}
       />
     );
-    const checking = screen.getByTestId('what-needs-checking');
-    const actions = screen.getByTestId('next-actions');
+    const limitations = screen.getByTestId('let-limitations');
+    const why = screen.getByTestId('let-why');
     const evidenceBtn = screen.getByRole('button', { name: /supporting evidence — financial and market/i });
-    expect(screen.getByTestId('what-matters').compareDocumentPosition(checking) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(checking.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(actions.compareDocumentPosition(evidenceBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId('what-matters')).toHaveTextContent(findingTitle);
+    expect(limitations.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(why.compareDocumentPosition(evidenceBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(findingTitle)).toHaveLength(1);
     expect(screen.queryByTestId('decision-matters')).not.toBeInTheDocument();
     expect(screen.queryByTestId('decision-verify')).not.toBeInTheDocument();
-    expect(screen.getByTestId('decision-summary')).toHaveTextContent('Fit is mixed because cash flow is negative');
+    expect(screen.getByTestId('let-why')).toHaveTextContent('Fit is mixed because cash flow is negative');
     expect(container.textContent).not.toMatch(/Why it matters[\s\S]*What currently matters/);
   });
 
@@ -327,17 +329,170 @@ describe('LET / INVEST decision-first results IA (Step 5)', () => {
         })}
       />
     );
-    const checking = screen.getByTestId('what-needs-checking');
-    expect(checking).toHaveTextContent('Legal / title evidence is not assessed');
-    expect(checking).toHaveTextContent('title register and title plan not supplied');
-    expect(checking).toHaveTextContent('limitation, not a clean-title conclusion');
-    expect(checking).not.toHaveTextContent('A property is not a title');
-    expect(checking).not.toHaveTextContent('legal-title-foundation');
+    const limitations = screen.getByTestId('let-limitations');
+    expect(limitations).toHaveTextContent('Legal / title evidence is not assessed');
+    expect(limitations).toHaveTextContent('title register and title plan not supplied');
+    expect(limitations).toHaveTextContent('limitation, not a clean-title conclusion');
+    expect(limitations).not.toHaveTextContent('A property is not a title');
+    expect(limitations).not.toHaveTextContent('legal-title-foundation');
     expect(screen.queryByText(/legal score|clean title|solicitor/i)).not.toBeInTheDocument();
     const legalFold = screen.getByRole('button', { name: /Legal \/ title evidence/i });
     expect(legalFold).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('property-case').compareDocumentPosition(legalFold)
+    expect(screen.getByTestId('let-why').compareDocumentPosition(legalFold)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId('deep-documents')).toContainElement(legalFold);
+  });
+
+  test('LET report has one primary economics set; secondary evidence stays collapsed; provenance remains available', () => {
+    const { container } = render(
+      <IntelligenceReport
+        report={letReport({
+          workspace: {
+            keyIntelligence: [
+              { id: 'grossYield', label: 'Gross yield', available: true, value: 4.8, state: 'ASSESSED' },
+              { id: 'noi', label: 'NOI', available: true, value: 13610, state: 'ASSESSED' },
+              { id: 'annualCashFlow', label: 'Annual cash flow', available: true, value: -2398, state: 'ASSESSED' },
+              { id: 'dscr', label: 'DSCR', available: true, value: 0.85, state: 'ASSESSED' },
+            ],
+            missingUnderwritingInputs: {
+              items: [{
+                id: 'underwriting_input_vacancyAssumption',
+                inputKey: 'vacancyAssumption',
+                label: 'Vacancy assumption',
+                cause: 'MISSING_USER_INPUT',
+              }],
+            },
+          },
+          investment: {
+            presented: {
+              grossYield: { available: true, value: 4.8 },
+              noi: { available: true, value: 13610 },
+              netYield: { available: true, value: 4.5 },
+              monthlyCashFlow: { available: true, value: -200 },
+              annualCashFlow: { available: true, value: -2398 },
+              dscr: { available: true, value: 0.85 },
+            },
+            financeRequest: {
+              purchasePrice: { scenarioPurchasePrice: 185000, listingAskingPrice: 200000 },
+              expectedRent: { scenarioInput: 1100, listingMonthlyRent: 1125 },
+            },
+          },
+          financeRequest: {
+            purchasePrice: { scenarioPurchasePrice: 185000, listingAskingPrice: 200000 },
+            expectedRent: { scenarioInput: 1100, listingMonthlyRent: 1125 },
+          },
+          marketIntelligence: {
+            sale: {
+              success: true,
+              evidenceCount: 3,
+              confidence: 'Medium',
+              centralEstimate: { value: 190000 },
+              lowerEstimate: { value: 180000 },
+              upperEstimate: { value: 200000 },
+            },
+          },
+        })}
+        listingSubject
+      />
+    );
+
+    expect(screen.getByTestId('decision-workspace')).toBeInTheDocument();
+    expect(screen.getByTestId('key-intelligence')).toBeInTheDocument();
+    expect(screen.getByTestId('let-limitations')).toBeInTheDocument();
+    expect(screen.getByTestId('let-limitations')).toHaveTextContent('Vacancy assumption');
+
+    expect(screen.queryByTestId('metric-grossYield')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('metric-noi')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('metric-dscr')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.pi-hero-metrics')).toHaveLength(0);
+
+    const supporting = screen.getByRole('button', { name: /supporting evidence — financial and market/i });
+    expect(supporting).toHaveAttribute('aria-expanded', 'false');
+    expect(supporting).toHaveTextContent(/Provenance detail/i);
+
+    fireEvent.click(supporting);
+    expect(supporting).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('finance-transparency')).toBeInTheDocument();
+    expect(screen.queryByTestId('metric-grossYield')).not.toBeInTheDocument();
+
+    const evidenceGroup = screen.getByTestId('property-context-evidence');
+    expect(evidenceGroup).toHaveClass('pi-evidence-group--secondary');
+    expect(evidenceGroup).toHaveTextContent('Additional property evidence');
+    expect(screen.getByRole('button', { name: /rent intelligence/i })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /property facts/i })).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: /price intelligence/i }));
+    expect(screen.getByTestId('let-price-intelligence-disclaimer')).toHaveTextContent(
+      /not independently verified fair value/i
+    );
+  });
+
+  test('BUY workspace keeps supporting finance metrics (LET-only slim does not leak)', () => {
+    render(
+      <IntelligenceReport
+        report={letReport({
+          decisionJob: 'BUY',
+          residentialDecisionContext: { decisionJob: 'BUY', provenance: { source: 'USER_SELECTED' } },
+          workspace: {
+            decisionJob: 'BUY',
+            decisionIntelligenceApplicable: true,
+            whatIfApplicable: false,
+            copy: { headline: 'You are assessing this property to BUY', notAdvice: 'Not advice.' },
+          },
+          investment: {
+            presented: {
+              grossYield: { available: true, value: 5.2 },
+              noi: { available: false, reason: 'Not assessed for BUY primary path.' },
+            },
+          },
+          financeRequest: {
+            purchasePrice: { scenarioPurchasePrice: 190000, listingAskingPrice: 200000 },
+          },
+        })}
+        listingSubject
+      />
+    );
+    expect(screen.queryByTestId('let-limitations')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-why')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /supporting evidence — financial and market/i }));
+    expect(screen.getByTestId('metric-grossYield')).toHaveTextContent('5.2%');
+    expect(screen.getByTestId('metric-noi')).toHaveTextContent('Not assessed');
+    expect(screen.getByTestId('metric-noi')).not.toHaveTextContent('£0');
+    expect(screen.getByTestId('property-context-evidence')).toHaveTextContent('Property and context evidence');
+    expect(screen.getByTestId('property-context-evidence')).not.toHaveClass('pi-evidence-group--secondary');
+  });
+
+  test('growth notice is visible without opening the collapsed finance section', () => {
+    render(
+      <IntelligenceReport
+        report={letReport({
+          investment: {
+            metrics: {
+              observedGrowth: { state: 'UNKNOWN', value: null, evidenceClass: 'UNKNOWN' },
+              growthEvidence: { presented: false, notFact: true, evidenceClass: 'ASSUMPTION' },
+              futureValue: null,
+              equityGain: null,
+              grossYield: 6,
+            },
+            scenarios: { available: false, evidenceClass: 'UNKNOWN', notFact: true },
+            presented: {
+              grossYield: { available: true, value: 6, state: 'assessed' },
+              noi: { available: false, state: 'notAssessed' },
+              netYield: { available: false, state: 'notAssessed' },
+              monthlyCashFlow: { available: false, state: 'notAssessed' },
+              dscr: { available: false, state: 'notAssessed' },
+            },
+          },
+        })}
+      />
+    );
+    const supporting = screen.getByRole('button', { name: /supporting evidence — financial and market/i });
+    expect(supporting).toHaveAttribute('aria-expanded', 'false');
+    const notice = screen.getByTestId('investment-growth-evidence');
+    expect(notice).toHaveTextContent('UNKNOWN');
+    expect(notice).toHaveTextContent('not shown as price growth');
+    expect(screen.queryByTestId('investment-future-value')).not.toBeInTheDocument();
+    expect(screen.getByTestId('workspace-metric-grossYield')).toHaveTextContent('6%');
+    expect(screen.getByTestId('workspace-metric-noi')).toHaveTextContent('Not assessed');
+    expect(screen.getByTestId('workspace-metric-noi')).not.toHaveTextContent('£0');
   });
 });

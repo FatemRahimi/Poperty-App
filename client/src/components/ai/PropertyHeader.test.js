@@ -31,4 +31,30 @@ describe('PropertyHeader — confirmed subject', () => {
     await userEvent.click(screen.getByTestId('change-property'));
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+
+  test('compact summary includes type, floor area, ref, and unknown labels', () => {
+    const { rerender } = render(
+      <PropertyHeader
+        address="Flat 10, Camomile House 2"
+        propertyType="Flat"
+        floorArea="62 m²"
+        uprn="10002333695"
+        compact
+        onChangeProperty={jest.fn()}
+      />
+    );
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(/Flat/);
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(/62 m²/);
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(/Ref 10002333695/);
+
+    rerender(
+      <PropertyHeader
+        address="Flat 10, Camomile House 2"
+        compact
+        onChangeProperty={jest.fn()}
+      />
+    );
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(/Unknown type/);
+    expect(screen.getByTestId('property-header-meta')).toHaveTextContent(/Floor area unknown/);
+  });
 });

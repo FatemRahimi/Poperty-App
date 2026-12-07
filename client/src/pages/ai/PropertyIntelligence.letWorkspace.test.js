@@ -23,18 +23,23 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {children}
   </div>
-));
+  ),
+}));
 
 jest.mock('../../components/ai/LegalTitleEvidencePanel', () => () => null);
 
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -94,6 +99,19 @@ function renderPI() {
   );
 }
 
+async function selectCityLoftViaBrowse() {
+  lookupIntelligenceProperties.mockResolvedValue({
+    success: true,
+    internal: [],
+    external: { available: true, matches: [] },
+    postcodeIntelligence: null,
+  });
+  await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+  await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+  await userEvent.click(await screen.findByTestId('browse-listings-optional'));
+  await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
+}
+
 describe('Property Intelligence — LET progressive workspace (Step 4)', () => {
   const piSrc = fs.readFileSync(path.join(__dirname, 'PropertyIntelligence.js'), 'utf8');
 
@@ -143,9 +161,8 @@ describe('Property Intelligence — LET progressive workspace (Step 4)', () => {
       },
     });
     renderPI();
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /City loft/i }));
-    await userEvent.click(await screen.findByTestId('decision-job-LET_INVEST'));
+    await selectCityLoftViaBrowse();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
     expect(await screen.findByTestId('let-stage-tab-property_rent')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/listing asking price/i)).toBeInTheDocument();
     expect(screen.getByText(/not a valuation or fair value/i)).toBeInTheDocument();
@@ -182,7 +199,7 @@ describe('Property Intelligence — LET progressive workspace (Step 4)', () => {
     fireEvent.change(input, { target: { value: '12 Acacia Avenue, London SW2 3BD' } });
     await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
     await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    await userEvent.click(await screen.findByTestId('decision-job-LET_INVEST'));
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
     expect(screen.getByLabelText(/your purchase price/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/your expected monthly rent/i)).toBeInTheDocument();
     expect(screen.queryByText(/listing asking price/i)).not.toBeInTheDocument();

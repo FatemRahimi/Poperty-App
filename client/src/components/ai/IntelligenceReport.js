@@ -6,14 +6,10 @@ import { formatAssetClassLabel, formatClassificationStateLabel } from '../../Uti
 import { assessmentLabel } from '../../Utils/decisionWorkspaceDisplay';
 import { causeLabel, UNDERWRITING_SECTIONS } from '../../Utils/underwritingInputDisplay';
 import SubjectAttributeCompletionPanel from './SubjectAttributeCompletionPanel';
-import LetInvestPropertyCase, { LetInvestAnalysisHistory } from './LetInvestPropertyCase';
-import { DeepGate, DeepShell } from './LetInvestDeepInvestigation';
-import { LetInvestCalculationDetail, LetInvestSaleContext } from './LetInvestCalculationDetail';
+import LetInvestResultsPanel from './LetInvestResultsPanel';
 import { fitCoverage, reportHasListingProvenance } from '../../Utils/letResultsDisplay';
-import { purchaseConclusionText, yieldBasisText } from '../../Utils/decisionDossierDisplay';
-import OnePropertyDossier from './OnePropertyDossier';
-import BuyDecisionComparison from './BuyDecisionComparison';
 import { legalTitleProvenanceLabel } from '../../Utils/legalEvidenceDisplay';
+import InvestmentGrowthNotice from './InvestmentGrowthNotice';
 
 const fmt = (n) => (n != null && !Number.isNaN(Number(n)) ? `£${Number(n).toLocaleString()}` : '—');
 const fmtPct = (n) => (n != null ? `${n}%` : '—');
@@ -44,15 +40,13 @@ const MISSING_LABELS = {
   mortgageTermYears: 'Mortgage term',
 };
 
-function PresentedMetric({ label, field, format = fmt, testId, basisText = null }) {
+function PresentedMetric({ label, field, format = fmt, testId }) {
   const assessed = Boolean(field?.available);
   const displayLabel = field?.basis === 'MARKET_RENT' ? 'Market-rent-based gross yield' : label;
-  const showBasis = basisText && (testId === 'metric-grossYield' || testId === 'metric-netYield');
   return (
     <div className={`pi-metric-tile ${assessed ? 'pi-metric-tile--assessed' : 'pi-metric-tile--missing'}`} data-testid={testId}>
       <small>{displayLabel}</small>
       <strong>{assessed ? format(field.value) : 'Not assessed'}</strong>
-      {showBasis ? <em data-testid={`yield-rent-basis-${testId}`}>{basisText}</em> : null}
       {assessed ? <em>Calculated result</em> : (field?.reason && <em>{field.reason}</em>)}
     </div>
   );
@@ -1408,7 +1402,7 @@ function PropertyFactsSection({ report, defaultOpen = true }) {
   const lease = report?.propertyFacts?.implications?.leaseRemaining;
   if (!facts) {
     return (
-      <ReportSection title="Property facts">
+      <ReportSection title="Property facts" defaultOpen={defaultOpen}>
         <div className="pi-snapshot-grid">
           <div data-testid="asset-classification">
             <span>Asset class</span>
@@ -2046,10 +2040,7 @@ function LandlordDecisionSection({ decision }) {
           <em>From estimate confidence — not the fit score</em>
         </div>
         {outcomeLabel && (
-          <div
-            className="pi-metric-tile"
-            data-testid={decision.profile === 'buyer_general' ? 'preference-fit-outcome' : 'landlord-outcome'}
-          >
+          <div className="pi-metric-tile" data-testid="landlord-outcome">
             <small>Fit outcome</small>
             <strong>{outcomeLabel}</strong>
           </div>
@@ -2243,28 +2234,15 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
   const contextEvidence = Array.isArray(workspace.contextEvidence) ? workspace.contextEvidence : [];
   const legacy = Boolean(workspace.legacySnapshot || workspace.unspecifiedCompatibility);
   const rentBasis = report?.investment?.presented?.rentBasis;
-  const basisText = yieldBasisText(rentBasis);
   const earlyGrossYield = job === 'LET_INVEST' && deeperLetUnderwritingIncomplete(key);
-  const preferenceFitItem = job === 'BUY'
-    ? key.find((item) => item.id === 'buyer_general_fit')
-    : null;
-  const signalItems = preferenceFitItem
-    ? key.filter((item) => item.id !== 'buyer_general_fit')
-    : key;
-  const buyConclusion = job === 'BUY' ? purchaseConclusionText(report?.buyDecision) : null;
 
   return (
     <div className="pi-decision-workspace" data-testid="decision-workspace">
       <section className="pi-workspace-context pi-workspace-decision" data-testid="decision-context">
         <p className="pi-report-kicker">Property decision</p>
         <h2 data-testid="decision-context-headline">
-          {buyConclusion || workspace.copy?.headline || 'You are assessing this property'}
+          {workspace.copy?.headline || 'You are assessing this property'}
         </h2>
-        {job === 'BUY' && (
-          <p className="pi-muted" data-testid="selected-decision-job" data-decision-job="BUY">
-            Selected goal: live in this property.
-          </p>
-        )}
         {workspace.copy?.notAdvice ? (
           <p className="pi-muted pi-workspace-one-liner">{workspace.copy.notAdvice}</p>
         ) : null}
@@ -2276,17 +2254,10 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
         )}
       </section>
 
-      {job === 'BUY' && (
-        <OnePropertyDossier buyDecision={report.buyDecision} />
-      )}
-      {job === 'BUY' && report.buyComparison ? (
-        <BuyDecisionComparison comparison={report.buyComparison} />
-      ) : null}
-
       <section className="pi-workspace-block pi-workspace-signals" data-testid="key-intelligence">
         <h3>Key signals</h3>
         <div className="pi-metric-grid">
-          {signalItems.map((item) => (
+          {key.map((item) => (
             <div
               key={item.id}
               className={workspaceTileClassName(item, { earlyGrossYield })}
@@ -2294,9 +2265,6 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
             >
               <small>{formatWorkspaceMetricLabel(item, { earlyGrossYield })}</small>
               <strong>{formatWorkspaceValue(item)}</strong>
-              {(item.id === 'grossYield' || item.id === 'netYield') && basisText ? (
-                <em data-testid={`yield-rent-basis-${item.id}`}>{basisText}</em>
-              ) : null}
               <AssessmentBadge state={item.state} />
               {item.id === 'grossYield' && earlyGrossYield && item.available && (
                 <em data-testid="gross-yield-orientation-note">
@@ -2334,24 +2302,6 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
             </div>
           ))}
         </div>
-        {preferenceFitItem && (
-          <section data-testid="preference-fit">
-            <h4 className="pi-subheading">Preference fit</h4>
-            <p className="pi-muted">
-              This compares the listing with stated living preferences. It is not a purchase conclusion.
-            </p>
-            <div className="pi-metric-grid">
-              <div
-                className={workspaceTileClassName(preferenceFitItem)}
-                data-testid={`workspace-metric-${preferenceFitItem.id}`}
-              >
-                <small>{preferenceFitItem.label || 'Preference fit'}</small>
-                <strong>{formatWorkspaceValue(preferenceFitItem)}</strong>
-                <AssessmentBadge state={preferenceFitItem.state} />
-              </div>
-            </div>
-          </section>
-        )}
         {job === 'LET_INVEST' && rentBasis?.label && (
           <div className="pi-rent-basis-callout" data-testid="rent-basis-disclosure">
             <strong>Rent basis for yield metrics:</strong>{' '}
@@ -2385,7 +2335,7 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
         )}
         {job === 'BUY' && (
           <p className="pi-muted" data-testid="buy-no-landlord-conclusion">
-            Landlord yield, cash flow and landlord fit are not purchase conclusions.
+            Landlord yield, cash flow and landlord fit are not Buy conclusions.
           </p>
         )}
         {job === 'SELL' && (
@@ -2400,7 +2350,7 @@ function DecisionWorkspacePanel({ report, workspace, onFocusUnderwritingInput = 
         )}
         {report.personalDecision?.profile === 'buyer_general' && (
           <details className="pi-workspace-pd" data-testid="buyer-personal-decision-details">
-            <summary>Preference fit</summary>
+            <summary>Owner-occupier dimensions</summary>
             <LandlordDecisionSection decision={report.personalDecision} />
           </details>
         )}
@@ -2578,10 +2528,6 @@ export default function IntelligenceReport({
   onEditListing = null,
   listingSubject,
   snapshotView = false,
-  analysisHistory = [],
-  onOpenAnalysis = null,
-  legalDocuments = null,
-  afterPropertyCase = null,
 }) {
   if (!report || typeof report !== 'object') {
     return (
@@ -2628,23 +2574,15 @@ export default function IntelligenceReport({
         </button>
         <span className="pi-export-hint"><FaFileDownload /> Use &quot;Save as PDF&quot; in the print dialog</span>
       </div>
-      {letDecisionFirst && (
-        <LetInvestPropertyCase
-          report={report}
-          workspace={workspace}
-          listingSubject={hasListing}
-          snapshotView={snapshotView}
-          onFocusUnderwritingInput={onFocusUnderwritingInput}
-          onEditListing={onEditListing}
-        />
-      )}
-      {letDecisionFirst && afterPropertyCase}
-      {!letDecisionFirst && (
-      <header className="pi-report-hero">
+      <header className={`pi-report-hero${letDecisionFirst ? ' pi-report-hero--let' : ''}`}>
         <div className="pi-report-hero-copy">
-          <p className="pi-report-kicker">Current assessment</p>
+          <p className="pi-report-kicker">
+            {letDecisionFirst ? 'LET / INVEST assessment' : 'Current assessment'}
+          </p>
           <h2>
-            {report.property?.title || 'Property intelligence'}
+            {letDecisionFirst
+              ? 'Investment assessment'
+              : (report.property?.title || 'Property intelligence')}
           </h2>
           <p className="pi-report-address">{report.property?.address}</p>
           <p className="pi-report-date">
@@ -2658,13 +2596,15 @@ export default function IntelligenceReport({
               analysis — not a newly generated result.
             </p>
           )}
-          <div className="pi-report-labels">
+          {!letDecisionFirst && (
+            <div className="pi-report-labels">
               {Object.entries(report.labels || {})
                 .filter(([, v]) => v !== null && v !== undefined && v !== '')
                 .map(([k, v]) => (
                   <span key={k} className="pi-chip">{v}</span>
                 ))}
-          </div>
+            </div>
+          )}
         </div>
         <div className="pi-report-hero-status">
           {showLandlordHero ? (
@@ -2680,20 +2620,10 @@ export default function IntelligenceReport({
               )}
             </div>
           ) : (
-            <div className="pi-report-hero-fit" data-testid="hero-decision-job" data-decision-job={decisionJob}>
-              <small>{decisionJob === 'BUY' ? 'Purchase decision' : 'Decision'}</small>
-              <strong>
-                {decisionJob === 'BUY'
-                  ? purchaseConclusionText(report.buyDecision)
-                  : decisionJob === 'SELL'
-                    ? 'Sell'
-                    : decisionJob}
-              </strong>
-              <span>
-                {decisionJob === 'BUY'
-                  ? 'Selected goal: live in this property.'
-                  : 'User intent — not a property fact'}
-              </span>
+            <div className="pi-report-hero-fit" data-testid="hero-decision-job">
+              <small>Decision</small>
+              <strong>{decisionJob === 'BUY' ? 'Buy' : decisionJob === 'SELL' ? 'Sell' : decisionJob}</strong>
+              <span>User intent — not a property fact</span>
             </div>
           )}
           <div className="pi-report-hero-score" data-testid="hero-evidence-strength">
@@ -2711,17 +2641,27 @@ export default function IntelligenceReport({
           </div>
         </div>
       </header>
-      )}
 
-      {useWorkspace && !letDecisionFirst ? (
+      <InvestmentGrowthNotice metrics={inv?.metrics} scenarios={inv?.scenarios} />
+
+      {useWorkspace ? (
+        letDecisionFirst ? (
+          <LetInvestResultsPanel
+            report={report}
+            workspace={workspace}
+            listingSubject={listingSubject}
+            onFocusUnderwritingInput={onFocusUnderwritingInput}
+            onEditListing={onEditListing}
+          />
+        ) : (
           <DecisionWorkspacePanel
             report={report}
             workspace={workspace}
             onFocusUnderwritingInput={onFocusUnderwritingInput}
             onEditListing={onEditListing}
           />
-      ) : null}
-      {!useWorkspace && (
+        )
+      ) : (
       <section
         className="pi-decision-overview"
         data-testid="decision-overview"
@@ -2762,103 +2702,99 @@ export default function IntelligenceReport({
         />
       )}
 
-      <DeepShell enabled={letDecisionFirst}>
-      {letDecisionFirst && (
-        <h2 className="pi-block-heading" data-testid="deep-investigation-heading">Deep investigation</h2>
-      )}
-      <DeepGate enabled={letDecisionFirst} testId="deep-calculations" label="Calculations">
-      {letDecisionFirst && (
-        <LetInvestCalculationDetail
-          report={report}
-          workspace={workspace}
-          listingSubject={hasListing}
-        />
-      )}
       <ReportSection
         title="Supporting evidence — financial and market"
-        badge="Calculated from this scenario"
+        badge={letDecisionFirst ? 'Provenance detail' : 'Calculated from this scenario'}
         defaultOpen={!useWorkspace}
       >
         <p className="pi-muted">
-          Gross yield can be assessed while NOI stays not assessed. Unavailable metrics are not £0 or 0%.
+          {letDecisionFirst
+            ? 'Primary LET economics are above. This section keeps finance provenance — unavailable metrics are not £0 or 0%.'
+            : 'Gross yield can be assessed while NOI stays not assessed. Unavailable metrics are not £0 or 0%.'}
         </p>
-        <div className="pi-hero-metrics">
-          {hasListing && (
-            <MetricTile label="Listing asking price" value={fmt(report.snapshot?.price ?? report.property?.price)} hint="FACT" />
-          )}
-          {sale?.success && (
-            <MetricTile
-              label="Valuation"
-              value={fmt(sale.centralEstimate?.value ?? sale.centralEstimate)}
-              hint={`MODEL ESTIMATE · ${sale.evidenceCount} evidence source${sale.evidenceCount === 1 ? '' : 's'}`}
-            />
-          )}
-          {report.financeRequest?.purchasePrice?.scenarioPurchasePrice != null && (
-            <MetricTile
-              label="Your purchase scenario"
-              value={fmt(report.financeRequest.purchasePrice.scenarioPurchasePrice)}
-              hint="USER SCENARIO"
-            />
-          )}
-          {hasListing && (
-          <MetricTile
-            label="Listing rent"
-            value={
-              report.property?.monthly_rent != null && report.property.monthly_rent !== ''
-                ? `${fmt(report.property.monthly_rent)}/mo`
-                : 'Not on file'
-            }
-            hint="FACT"
-          />
-          )}
-        </div>
-        {(sale?.success || pricePosition?.success) && (
-          <div className={`pi-price-banner pi-price-banner--${positionClass || 'neutral'}`}>
-            {pricePosition?.success ? (
-              <>
-                <strong>{pricePosition.label}</strong>
-                <p>{pricePosition.summary}</p>
-                {pricePosition.differenceFromCentral && (
-                  <span>
-                    {pricePosition.differenceFromCentral.percent > 0 ? '+' : ''}
-                    {pricePosition.differenceFromCentral.percent}% vs central estimate
-                  </span>
+        {!letDecisionFirst && (
+          <>
+            <div className="pi-hero-metrics">
+              {hasListing && (
+                <MetricTile label="Listing asking price" value={fmt(report.snapshot?.price ?? report.property?.price)} hint="FACT" />
+              )}
+              {sale?.success && (
+                <MetricTile
+                  label="Valuation"
+                  value={fmt(sale.centralEstimate?.value ?? sale.centralEstimate)}
+                  hint={`MODEL ESTIMATE · ${sale.evidenceCount} evidence source${sale.evidenceCount === 1 ? '' : 's'}`}
+                />
+              )}
+              {report.financeRequest?.purchasePrice?.scenarioPurchasePrice != null && (
+                <MetricTile
+                  label="Your purchase scenario"
+                  value={fmt(report.financeRequest.purchasePrice.scenarioPurchasePrice)}
+                  hint="USER SCENARIO"
+                />
+              )}
+              {hasListing && (
+              <MetricTile
+                label="Listing rent"
+                value={
+                  report.property?.monthly_rent != null && report.property.monthly_rent !== ''
+                    ? `${fmt(report.property.monthly_rent)}/mo`
+                    : 'Not on file'
+                }
+                hint="FACT"
+              />
+              )}
+            </div>
+            {(sale?.success || pricePosition?.success) && (
+              <div className={`pi-price-banner pi-price-banner--${positionClass || 'neutral'}`}>
+                {pricePosition?.success ? (
+                  <>
+                    <strong>{pricePosition.label}</strong>
+                    <p>{pricePosition.summary}</p>
+                    {pricePosition.differenceFromCentral && (
+                      <span>
+                        {pricePosition.differenceFromCentral.percent > 0 ? '+' : ''}
+                        {pricePosition.differenceFromCentral.percent}% vs central estimate
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <strong>Estimated market value</strong>
+                    <p>
+                      {fmt(sale.lowerEstimate?.value ?? sale.lowerEstimate)} –{' '}
+                      {fmt(sale.upperEstimate?.value ?? sale.upperEstimate)}
+                    </p>
+                  </>
                 )}
-              </>
-            ) : (
-              <>
-                <strong>Estimated market value</strong>
-                <p>
-                  {fmt(sale.lowerEstimate?.value ?? sale.lowerEstimate)} –{' '}
-                  {fmt(sale.upperEstimate?.value ?? sale.upperEstimate)}
-                </p>
-              </>
+              </div>
             )}
-          </div>
+          </>
         )}
-        {(inv?.presented || inv?.metrics || inv?.partial) && (
+        {(inv?.presented || inv?.metrics || inv?.partial || inv?.financeRequest || report.financeRequest) && (
           <div data-testid="investment-evidence">
-            {inv.financeRequest || report.financeRequest ? (
+            {inv?.financeRequest || report.financeRequest ? (
               <FinanceTransparency
-                financeRequest={inv.financeRequest || report.financeRequest}
-                presented={inv.presented}
+                financeRequest={inv?.financeRequest || report.financeRequest}
+                presented={inv?.presented}
                 hasListing={hasListing}
               />
             ) : null}
-            {inv.presented ? (
+            {!letDecisionFirst && inv?.presented ? (
               <>
                 <div className="pi-metric-grid">
-                  <PresentedMetric label="Gross yield" field={inv.presented.grossYield} format={fmtPct} testId="metric-grossYield" basisText={yieldBasisText(inv.presented.rentBasis)} />
+                  <PresentedMetric label="Gross yield" field={inv.presented.grossYield} format={fmtPct} testId="metric-grossYield" />
                   <PresentedMetric label="NOI" field={inv.presented.noi} testId="metric-noi" />
-                  <PresentedMetric label="Net yield" field={inv.presented.netYield} format={fmtPct} testId="metric-netYield" basisText={yieldBasisText(inv.presented.rentBasis)} />
+                  <PresentedMetric label="Net yield" field={inv.presented.netYield} format={fmtPct} testId="metric-netYield" />
                   <PresentedMetric label="Monthly cash flow" field={inv.presented.monthlyCashFlow} testId="metric-cashFlow" />
                   <PresentedMetric label="DSCR" field={inv.presented.dscr} format={(n) => n} testId="metric-dscr" />
                 </div>
                 {inv.mortgageNote && <p className="pi-muted">{inv.mortgageNote}</p>}
               </>
-            ) : inv.partial ? (
+            ) : null}
+            {!letDecisionFirst && !inv?.presented && inv?.partial ? (
               <p className="pi-muted">{inv.message}</p>
-            ) : (
+            ) : null}
+            {!letDecisionFirst && !inv?.presented && !inv?.partial && inv?.metrics ? (
               <>
                 <p className="pi-muted">
                   Saved under an earlier model that did not record finance-evidence completeness.
@@ -2867,20 +2803,22 @@ export default function IntelligenceReport({
                   <MetricTile label="Gross yield" value={fmtPct(inv.metrics?.grossYield)} />
                 </div>
               </>
-            )}
+            ) : null}
           </div>
         )}
       </ReportSection>
-      </DeepGate>
 
-      <DeepGate enabled={letDecisionFirst} testId="deep-comparables" label="Comparable transactions">
-      {letDecisionFirst && <LetInvestSaleContext workspace={workspace} />}
       {(sale?.success || pricePosition?.success) && (
       <ReportSection
         title="Price intelligence"
         badge={confidenceBadge(sale?.confidenceAssessment?.level || sale?.confidence)}
         defaultOpen={false}
       >
+        {letDecisionFirst && (
+          <p className="pi-muted" data-testid="let-price-intelligence-disclaimer">
+            Model estimates and asking-price context are not independently verified fair value for this LET assessment.
+          </p>
+        )}
         {sale?.success && (
           <div className="pi-metric-grid">
             <MetricTile
@@ -2935,7 +2873,7 @@ export default function IntelligenceReport({
       <ReportSection
         title="Rent intelligence"
         badge={rent?.success ? `${rent.confidenceLevel || rent.confidenceAssessment?.level || '—'} confidence` : 'Limited data'}
-        defaultOpen={!useWorkspace && Boolean(rent?.success)}
+        defaultOpen={!letDecisionFirst && !useWorkspace && Boolean(rent?.success)}
       >
         {rent?.success ? (
           <>
@@ -2990,45 +2928,31 @@ export default function IntelligenceReport({
           <p className="pi-muted">{rent?.message || 'Insufficient comparable data for a reliable rental estimate.'}</p>
         )}
       </ReportSection>
-      </DeepGate>
 
-      <DeepGate enabled={letDecisionFirst} testId="deep-evidence" label="Evidence">
-      <section className="pi-evidence-group" data-testid="property-context-evidence">
-        <h2 className="pi-block-heading">Property and context evidence</h2>
+      <section
+        className={`pi-evidence-group${letDecisionFirst ? ' pi-evidence-group--secondary' : ''}`}
+        data-testid="property-context-evidence"
+      >
+        <h2 className="pi-block-heading">
+          {letDecisionFirst ? 'Additional property evidence' : 'Property and context evidence'}
+        </h2>
         <p className="pi-muted">
-          Canonical listing facts and open-data membership records. They are supporting evidence, not
-          landlord-fit scores, legal restrictions, or valuation penalties.
+          {letDecisionFirst
+            ? 'Collapsible supporting records. Material LET limitations stay above — these folds are not required to read your assessment.'
+            : 'Canonical listing facts and open-data membership records. They are supporting evidence, not landlord-fit scores, legal restrictions, or valuation penalties.'}
         </p>
         <MarketEvidenceSection report={report} />
-        <PropertyFactsSection report={report} defaultOpen={!useWorkspace} />
+        <PropertyFactsSection report={report} defaultOpen={!useWorkspace && !letDecisionFirst} />
         <PlanningDevelopmentSection report={report} />
         <EnvironmentEvidenceSection report={report} />
         <EnergyPhysicalEvidenceSection report={report} />
-        {letDecisionFirst && (
-          <SubjectAttributeCompletionPanel
-            report={report}
-            unresolved={workspace?.unresolved || []}
-          />
-        )}
-        {!letDecisionFirst && <LegalTitleEvidenceSection report={report} />}
+        <LegalTitleEvidenceSection report={report} />
         <SchoolsEducationSection report={report} />
         <ListedBuildingSection report={report} />
         <ConservationAreaSection report={report} />
         <Article4Section report={report} />
       </section>
-      </DeepGate>
 
-      {letDecisionFirst && (
-        <DeepGate enabled testId="deep-documents" label="Documents">
-          <LegalTitleEvidenceSection report={report} />
-          {legalDocuments}
-          <p className="pi-muted">
-            Uploading a document does not verify authenticity.
-          </p>
-        </DeepGate>
-      )}
-
-      <DeepGate enabled={letDecisionFirst} testId="deep-market" label="Market context">
       {(marketContext || areaDemand) && (
         <ReportSection
           title="Area market context"
@@ -3094,37 +3018,7 @@ export default function IntelligenceReport({
           )}
         </ReportSection>
       )}
-      </DeepGate>
 
-      <DeepGate enabled={letDecisionFirst} testId="deep-methodology" label="Methodology">
-      {letDecisionFirst && (
-        <div data-testid="let-methodology">
-          <DecisionIntelligenceSection
-            intelligence={report.decisionIntelligence}
-            omitFindings
-            omitVerify
-          />
-          <p data-testid="let-invest-landlord-methodology">
-            Missing vacancy, operating-cost or mortgage inputs stay not assessed.
-          </p>
-          <div data-testid="hero-landlord-fit">
-            <small>Landlord fit</small>
-            <strong>{fitAssessed ? `${personalDecision.score}/100` : 'Not assessed'}</strong>
-            <span>Decision state — not purchase advice, not confidence</span>
-            {coverage.coverageLabel && (
-              <span data-testid="hero-fit-coverage">
-                {coverage.coverageLabel}
-                {coverage.partial ? ' — not all dimensions were assessed' : ''}
-              </span>
-            )}
-          </div>
-          <div data-testid="hero-evidence-strength">
-            <small>Evidence strength</small>
-            <strong>{report.confidence?.level || 'Not assessed'}</strong>
-            <span>Not the fit score</span>
-          </div>
-        </div>
-      )}
       <ReportSection title="Property overview" badge="Secondary narrative" defaultOpen={false}>
         <p className="pi-muted">
           Executive summary from the property-explanation layer. Decision Intelligence above is the
@@ -3147,12 +3041,7 @@ export default function IntelligenceReport({
         <ScoreBreakdown scores={report.scores} />
         <ConfidenceExplainer assessment={report.confidence?.assessment} />
       </ReportSection>
-      </DeepGate>
 
-      <DeepGate enabled={letDecisionFirst} testId="deep-history" label="Analysis history">
-      {letDecisionFirst && (
-        <LetInvestAnalysisHistory entries={analysisHistory} onOpen={onOpenAnalysis} />
-      )}
       {showEarlierModelHeuristic(report) && (
         <div data-testid="earlier-model-analysis">
           <ReportSection
@@ -3212,9 +3101,7 @@ export default function IntelligenceReport({
           </ReportSection>
         </div>
       )}
-      </DeepGate>
 
-      <DeepGate enabled={letDecisionFirst} testId="deep-sources" label="Sources">
       {report.professionalInsights?.marketingGaps?.length > 0 && (
         <ReportSection title="Listing & marketing insights" badge="Owner / agent" defaultOpen={false}>
           <p className="pi-muted">{report.professionalInsights.listingQualityNote}</p>
@@ -3233,8 +3120,6 @@ export default function IntelligenceReport({
           <p className="pi-muted">Missing fields: {report.dataQuality.missing.join(', ')}</p>
         )}
       </ReportSection>
-      </DeepGate>
-      </DeepShell>
 
       <footer className="pi-disclaimer">{report.disclaimer}</footer>
     </div>

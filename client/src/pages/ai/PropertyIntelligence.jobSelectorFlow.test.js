@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -21,19 +21,24 @@ jest.mock('../../context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../components/ai/AiWorkspaceLayout', () => ({ children, title, subtitle }) => (
+jest.mock('../../components/ai/AiWorkspaceLayout', () => ({
+  __esModule: true,
+  useAiPageMeta: jest.fn(),
+  default: ({ children, title, subtitle }) => (
   <div data-testid="layout">
     <h1>{title}</h1>
     {subtitle ? <p>{subtitle}</p> : null}
     {children}
   </div>
-));
+  ),
+}));
 
 jest.mock('../../components/ai/LegalTitleEvidencePanel', () => () => null);
 
 jest.mock('../../services/aiService', () => ({
   searchIntelligenceProperties: jest.fn(),
   lookupIntelligenceProperties: jest.fn(),
+  fetchOfficialAreaEvidence: jest.fn().mockResolvedValue({ evidence: null }),
   resolveIntelligenceSubject: jest.fn(),
   fetchSubjectPreview: jest.fn(),
   fetchSubjectAnalysisHistory: jest.fn(),
@@ -129,7 +134,7 @@ async function searchUk(query) {
   await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
 }
 
-describe('Property Intelligence — job selector flow (subject-native)', () => {
+describe('Property Intelligence — LET_INVEST-first exact-property flow', () => {
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = jest.fn();
   });
@@ -143,7 +148,7 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     getSubjectPropertyAttributes.mockResolvedValue({ success: true, attributes: {} });
   });
 
-  test('postcode alone does not render property job selector or unlock Analyse', async () => {
+  test('postcode alone does not unlock finances or Analyse', async () => {
     lookupIntelligenceProperties.mockResolvedValue({
       success: true,
       internal: [],
@@ -152,19 +157,17 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     });
     renderPI();
     await searchUk('SW2 3BD');
-    expect(await screen.findByTestId('area-context-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('area-context-fold')).toBeInTheDocument();
+    expect(screen.getByTestId('area-context-panel')).toBeInTheDocument();
     expect(screen.getByTestId('area-typical-sold-price')).toHaveTextContent('Typical local sold price');
-    expect(screen.getByTestId('area-typical-sold-price')).toHaveTextContent('£450,000');
     expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
-    expect(screen.queryByText('What are you assessing?')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
     expect(screen.queryByTestId('analyse-property-cta')).not.toBeInTheDocument();
     expect(screen.queryByTestId('selected-property-confirmation')).not.toBeInTheDocument();
-    expect(screen.getByTestId('area-context-lead')).toHaveTextContent(
-      'Local market snapshot — not a specific property.'
-    );
+    expect(screen.queryByTestId('finance-scenario-form')).not.toBeInTheDocument();
   });
 
-  test('postcode matches still require explicit exact-property selection before jobs', async () => {
+  test('postcode matches still require explicit exact-property selection', async () => {
     lookupIntelligenceProperties.mockResolvedValue({
       success: true,
       internal: [],
@@ -174,12 +177,12 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     renderPI();
     await searchUk('SW2 3BD');
     expect(await screen.findByTestId('exact-property-picker')).toBeInTheDocument();
-    expect(screen.getByTestId('area-context-panel')).toBeInTheDocument();
-    expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
+    expect(screen.getByTestId('area-context-fold')).toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
     expect(resolveIntelligenceSubject).not.toHaveBeenCalled();
   });
 
-  test('exact platform subject renders selector without requiring listingId, approved listing, or ownership', async () => {
+  test('exact platform subject defaults to LET_INVEST without BUY/SELL selection', async () => {
     searchIntelligenceProperties.mockImplementation(async (_q, tab) => {
       if (tab === 'browse') return { properties: [PLATFORM_LISTING] };
       return { properties: [] };
@@ -198,26 +201,30 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
         propertyId: 42,
       },
     });
+    lookupIntelligenceProperties.mockResolvedValue({
+      success: true,
+      internal: [],
+      external: { available: true, matches: [] },
+      postcodeIntelligence: null,
+    });
     renderPI();
-    await userEvent.click(await screen.findByRole('button', { name: /^Browse listings/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /UK address or postcode/i }), 'B1 2UJ');
+    await userEvent.click(screen.getByRole('button', { name: /^Search$/i }));
+    await userEvent.click(await screen.findByTestId('browse-listings-optional'));
     const listingBtn = await screen.findByRole('button', { name: /City loft/i });
     await userEvent.click(listingBtn);
-    expect(await screen.findByTestId('decision-job-selector')).toBeInTheDocument();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
     expect(screen.getByTestId('property-header-kicker')).toHaveTextContent('Selected property');
-    expect(screen.getByTestId('property-facts-summary')).toHaveTextContent(/What we know about this property/i);
-    expect(screen.getByTestId('decision-job-BUY')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-LET_INVEST')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-SELL')).toBeInTheDocument();
-    expect(screen.queryByTestId('analyse-property-cta')).not.toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-required-hint')).toHaveTextContent(
-      'Choose one for this property.'
-    );
+    expect(screen.getByTestId('property-facts-summary')).toHaveTextContent(/Property details/i);
+    expect(screen.getByTestId('property-facts-more')).toBeInTheDocument();
+    expect(screen.queryByTestId('decision-job-BUY')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('decision-job-SELL')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('finance-scenario-form')).toBeInTheDocument();
+    expect(screen.getByTestId('analyse-property-cta')).toBeEnabled();
     expect(fetchPropertyPreview).toHaveBeenCalledWith(42);
-    expect(screen.queryByText(/approved listing/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Owner$/i)).not.toBeInTheDocument();
   });
 
-  test('exact non-listing resolved subject renders selector and does not require a platform listing', async () => {
+  test('exact non-listing resolved subject defaults to LET and does not require a platform listing', async () => {
     lookupIntelligenceProperties.mockResolvedValue({
       success: true,
       internal: [],
@@ -240,57 +247,20 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     renderPI();
     await searchUk('12 Acacia Avenue, London SW2 3BD');
     await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    expect(await screen.findByTestId('decision-job-selector')).toBeInTheDocument();
-    expect(screen.getByTestId('property-header-kicker')).toHaveTextContent('Selected property');
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
     expect(screen.getByTestId('property-header-address')).toHaveTextContent('12 Acacia Avenue');
-    expect(screen.getByTestId('property-facts-summary')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-BUY')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-LET_INVEST')).toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-SELL')).toBeInTheDocument();
+    expect(screen.getByTestId('finance-scenario-form')).toBeInTheDocument();
+    expect(screen.getByTestId('analyse-property-cta')).toBeEnabled();
     expect(screen.queryByText(/View listing/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Also on our platform/i)).not.toBeInTheDocument();
     expect(resolveIntelligenceSubject).toHaveBeenCalledWith({
       uprn: NON_LISTING_MATCH.uprn,
       address: NON_LISTING_MATCH.address,
       matchConfidence: NON_LISTING_MATCH.matchConfidence,
     });
     expect(analysePropertyIntelligence).not.toHaveBeenCalled();
-    expect(searchIntelligenceProperties.mock.calls.every((call) => call[0] !== 'create')).toBe(true);
   });
 
-  test('LET / Invest selection activates the existing LET path on a non-listing subject', async () => {
-    lookupIntelligenceProperties.mockResolvedValue({
-      success: true,
-      internal: [],
-      external: { available: true, matches: [NON_LISTING_MATCH] },
-    });
-    resolveIntelligenceSubject.mockResolvedValue({
-      property: NON_LISTING_PREVIEW,
-      linkedListing: null,
-      accessContext: {
-        subjectId: 501,
-        relationship: 'external_lookup',
-        accessLevel: 'market_intelligence',
-        uprn: NON_LISTING_MATCH.uprn,
-        linkedPropertyId: null,
-        propertyId: null,
-      },
-      subject: { id: 501 },
-    });
-    renderPI();
-    await searchUk('12 Acacia Avenue, London SW2 3BD');
-    await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    const letInvest = await screen.findByTestId('decision-job-LET_INVEST');
-    await userEvent.click(letInvest);
-    expect(letInvest).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('decision-job-BUY')).toHaveAttribute('aria-checked', 'false');
-    expect(await screen.findByTestId('finance-scenario-form')).toBeInTheDocument();
-    expect(screen.getByTestId('analysis-readiness')).toBeInTheDocument();
-    expect(screen.getByTestId('analyse-property-cta')).toBeEnabled();
-    expect(screen.queryByTestId('decision-job-required-hint')).not.toBeInTheDocument();
-  });
-
-  test('Change property clears job so the next subject does not inherit LET / Invest', async () => {
+  test('Change property clears workspace; next subject gets a fresh LET default', async () => {
     lookupIntelligenceProperties.mockResolvedValue({
       success: true,
       internal: [],
@@ -331,21 +301,15 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     renderPI();
     await searchUk('SW2 3BD');
     await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    await userEvent.click(await screen.findByTestId('decision-job-LET_INVEST'));
-    expect(screen.getByTestId('decision-job-LET_INVEST')).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByTestId('finance-scenario-form')).toBeInTheDocument();
     await userEvent.click(screen.getByTestId('change-property'));
-    expect(screen.queryByTestId('decision-job-selector')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('let-invest-job-chip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('finance-scenario-form')).not.toBeInTheDocument();
     await searchUk('SW2 3BD');
     await userEvent.click(await screen.findByTestId(`epp-uk-${OTHER_NON_LISTING_MATCH.uprn}`));
-    const selector = await screen.findByTestId('decision-job-selector');
-    expect(within(selector).getByTestId('decision-job-LET_INVEST')).toHaveAttribute(
-      'aria-checked',
-      'false'
-    );
-    expect(within(selector).getByTestId('decision-job-BUY')).toHaveAttribute('aria-checked', 'false');
-    expect(within(selector).getByTestId('decision-job-SELL')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.queryByTestId('finance-scenario-form')).not.toBeInTheDocument();
-    expect(screen.getByTestId('decision-job-required-hint')).toBeInTheDocument();
+    expect(await screen.findByTestId('let-invest-job-chip')).toBeInTheDocument();
+    expect(screen.getByTestId('finance-scenario-form')).toBeInTheDocument();
+    expect(screen.getByTestId('property-header-address')).toHaveTextContent('8 Maple Close');
   });
 
   test('does not create a fake listing or fake property facts for a non-listing subject', async () => {
@@ -376,7 +340,7 @@ describe('Property Intelligence — job selector flow (subject-native)', () => {
     renderPI();
     await searchUk('12 Acacia Avenue, London SW2 3BD');
     await userEvent.click(await screen.findByTestId(`epp-uk-${NON_LISTING_MATCH.uprn}`));
-    await screen.findByTestId('decision-job-selector');
+    await screen.findByTestId('let-invest-job-chip');
     expect(resolveIntelligenceSubject).toHaveBeenCalledTimes(1);
     expect(analysePropertyIntelligence).not.toHaveBeenCalled();
     expect(screen.queryByTestId('property-fact-value-bedrooms')).toHaveTextContent('Unknown');

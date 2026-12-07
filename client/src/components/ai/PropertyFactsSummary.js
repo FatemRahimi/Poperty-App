@@ -16,6 +16,35 @@ const OUTDOOR_OPTIONS = [
   { value: 'none', label: 'None (confirmed no outdoor space)' },
 ];
 
+/** Primary identity facts shown by default — rest stay in More details. */
+const ESSENTIAL_FACT_IDS = new Set(['propertyType', 'floorArea']);
+
+function FactRows({ facts }) {
+  return facts.map((fact) => (
+    <li
+      key={fact.id}
+      className={`pi-fact-row${fact.known ? '' : ' pi-fact-row--unknown'}`}
+      data-testid={`property-fact-${fact.id}`}
+    >
+      <span className="pi-fact-label">{fact.label}</span>
+      <span className="pi-fact-main">
+        <span className="pi-fact-value" data-testid={`property-fact-value-${fact.id}`}>
+          {fact.known ? fact.value : 'Unknown'}
+        </span>
+        {fact.provenanceLabel && (
+          <span
+            className="pi-fact-provenance"
+            data-testid={`property-fact-provenance-${fact.id}`}
+          >
+            {fact.provenanceLabel}
+            {fact.sourceDetail ? ` · ${fact.sourceDetail}` : ''}
+          </span>
+        )}
+      </span>
+    </li>
+  ));
+}
+
 function preloadForm(attributes = {}) {
   return {
     bedrooms: attributes.bedrooms?.available ? String(attributes.bedrooms.value) : '',
@@ -85,6 +114,9 @@ export default function PropertyFactsSummary({
 
   if (!facts.length) return null;
 
+  const essentialFacts = facts.filter((fact) => ESSENTIAL_FACT_IDS.has(fact.id));
+  const secondaryFacts = facts.filter((fact) => !ESSENTIAL_FACT_IDS.has(fact.id));
+
   const onChange = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }));
     setSavedOk(false);
@@ -152,7 +184,7 @@ export default function PropertyFactsSummary({
     >
       <div className="pi-facts-header-row">
         <h2 id="pi-facts-heading" className="pi-facts-heading">
-          What we know about this property
+          Property details
         </h2>
         {canEdit && (
           <button
@@ -170,35 +202,25 @@ export default function PropertyFactsSummary({
         )}
       </div>
 
-      <ul className="pi-facts-list" data-testid="property-facts-list">
-        {facts.map((fact) => (
-          <li
-            key={fact.id}
-            className={`pi-fact-row${fact.known ? '' : ' pi-fact-row--unknown'}`}
-            data-testid={`property-fact-${fact.id}`}
-          >
-            <span className="pi-fact-label">{fact.label}</span>
-            <span className="pi-fact-main">
-              <span className="pi-fact-value" data-testid={`property-fact-value-${fact.id}`}>
-                {fact.known ? fact.value : 'Unknown'}
-              </span>
-              {fact.provenanceLabel && (
-                <span
-                  className="pi-fact-provenance"
-                  data-testid={`property-fact-provenance-${fact.id}`}
-                >
-                  {fact.provenanceLabel}
-                  {fact.sourceDetail ? ` · ${fact.sourceDetail}` : ''}
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
+      <ul className="pi-facts-list pi-facts-list--essential" data-testid="property-facts-list">
+        <FactRows facts={essentialFacts.length ? essentialFacts : facts.slice(0, 2)} />
       </ul>
+
+      {secondaryFacts.length > 0 && (
+        <details className="pi-facts-more" data-testid="property-facts-more">
+          <summary className="pi-facts-more-summary">
+            More property details
+            <span className="pi-facts-more-meta">{secondaryFacts.length} fields</span>
+          </summary>
+          <ul className="pi-facts-list pi-facts-list--secondary" data-testid="property-facts-secondary-list">
+            <FactRows facts={secondaryFacts} />
+          </ul>
+        </details>
+      )}
 
       {!canEdit && (
         <p className="pi-facts-footnote" data-testid="property-facts-listing-note">
-          Values above come from this property’s evidence. Unknown means no confirmed evidence yet.
+          Unknown means no confirmed evidence yet — blank is not zero.
         </p>
       )}
 

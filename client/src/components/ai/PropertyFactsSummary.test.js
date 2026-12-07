@@ -51,4 +51,26 @@ describe('PropertyFactsSummary', () => {
     expect(screen.getByTestId('property-fact-value-floorArea')).toHaveTextContent('5000 sq ft');
     expect(screen.queryByText('230')).not.toBeInTheDocument();
   });
+
+  test('shows essential facts by default and secondary in collapsible More details', () => {
+    const facts = buildPropertyFactsFromPreview({
+      property_type: 'flat',
+      bedrooms: 2,
+      bathrooms: 1,
+      square_feet: 750,
+    });
+    render(<PropertyFactsSummary facts={facts} />);
+    expect(screen.getByTestId('property-facts-list')).toContainElement(
+      screen.getByTestId('property-fact-propertyType')
+    );
+    expect(screen.getByTestId('property-facts-list')).toContainElement(
+      screen.getByTestId('property-fact-floorArea')
+    );
+    const more = screen.getByTestId('property-facts-more');
+    expect(more).not.toHaveAttribute('open');
+    expect(screen.getByTestId('property-facts-secondary-list')).toContainElement(
+      screen.getByTestId('property-fact-bedrooms')
+    );
+    expect(screen.getByTestId('property-fact-value-bedrooms')).toHaveTextContent('2');
+  });
 });
