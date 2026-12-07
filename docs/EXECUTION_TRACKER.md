@@ -26,8 +26,8 @@ Interaction model: Guided Tools + Automatic Intelligence + Embedded AI Copilot. 
 | Remote | `https://github.com/FatemRahimi/Poperty-App.git` |
 | Canonical checkout | `E:\laptop mac\New folder\property-main (1)` |
 | Branch | `temp-branch` |
-| HEAD | `a6de6198a694f0f5d288a210ae1578360cb3a9f4` (pre-tracker commit; see checkpoint below) |
-| Upstream | update after push of this checkpoint |
+| HEAD | tip of `temp-branch` after the 2026-12-07 checkpoint push |
+| Upstream | `origin/temp-branch` after that push |
 | Staged | none |
 | Working tree | CRLF-only local line-ending noise on previously committed paths; no meaningful content left uncommitted except this tracker update |
 
@@ -48,6 +48,7 @@ Pushed commit group on `temp-branch` (oldest → newest before this tracker comm
 | `4c0ea15cdda6b319ad613cb448d60119a4222bb8` | fix(server): practice fixture isolation and listing links |
 | `0eff10e1e0cc90677c2317492c893e82ad4343b0` | feat(client): exact-property workspace, growth notice, area panel |
 | `a6de6198a694f0f5d288a210ae1578360cb3a9f4` | feat(client): FE-02 AI Investor five-card landing |
+| `2c37838a553e4447fea5e95f46c3f57181c647e3` | docs: record execution tracker checkpoint |
 
 FE-02 product-owner approval remains **pending**. Do not start FE-03, unbuilt investor workspaces, or EX-002 from this checkpoint.
 
