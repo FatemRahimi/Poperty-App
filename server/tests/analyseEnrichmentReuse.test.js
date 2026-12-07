@@ -43,7 +43,9 @@ function read(rel) {
   return fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 }
 
-const FRESH_AT = '2026-08-29T10:00:00.000Z';
+/** Clock-relative freshness — must stay inside cacheTtl.uprnProfile (default 30d). */
+const FRESH_AT = new Date().toISOString();
+const STALE_AT = '2020-01-01T00:00:00.000Z';
 const UPRN_A = '100012345';
 const UPRN_B = '200098765';
 
@@ -367,8 +369,8 @@ async function run() {
     const provider = countingProvider();
     store.seedSubject(
       freshSubject({
-        updated_at: '2020-01-01T00:00:00.000Z',
-        created_at: '2020-01-01T00:00:00.000Z',
+        updated_at: STALE_AT,
+        created_at: STALE_AT,
       })
     );
     assert.strictEqual(hasReusableUprnProfile(await store.findSubjectByUprn(UPRN_A)), false);
@@ -476,8 +478,8 @@ async function run() {
     const store = memoryEnrichmentStore();
     const provider = countingProvider();
     const stale = freshSubject({
-      updated_at: '2020-01-01T00:00:00.000Z',
-      created_at: '2020-01-01T00:00:00.000Z',
+      updated_at: STALE_AT,
+      created_at: STALE_AT,
     });
     const result = await enrichSubjectForIntelligence(
       stale,

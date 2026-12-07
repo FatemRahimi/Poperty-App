@@ -8,23 +8,66 @@ function suppliedSource(row) {
   return row.source === 'user_supplied' || row.source === 'property_data' || row.source === 'provider';
 }
 
+function growthInputsSupplied(metrics) {
+  const assumptions = metrics?.assumptionCoverage?.assumptions || {};
+  return {
+    appreciationSupplied: suppliedSource(assumptions.expectedAppreciation),
+    holdingSupplied: suppliedSource(assumptions.holdingPeriod),
+  };
+}
+
+function observedGrowthEvidence(metrics) {
+  const row = metrics?.observedHistoricalGrowth;
+  const value = Number(row?.value);
+  const source = typeof row?.source === 'string' ? row.source.trim() : '';
+  if (
+    row
+    && row.state === 'OBSERVED'
+    && row.evidenceClass === 'OBSERVED'
+    && source
+    && Number.isFinite(value)
+  ) {
+    return {
+      state: 'OBSERVED',
+      value,
+      evidenceClass: 'OBSERVED',
+      notFact: false,
+      source,
+      period: row.period || null,
+      reason: 'Observed historical growth is separate from any appreciation scenario.',
+    };
+  }
+  return {
+    state: 'UNKNOWN',
+    value: null,
+    evidenceClass: 'UNKNOWN',
+    notFact: true,
+    reason: 'No observed historical price-growth series is attached. Missing growth is unknown, not zero.',
+  };
+}
+
+function withObservedGrowth(metrics, next) {
+  return {
+    ...next,
+    observedGrowth: observedGrowthEvidence(metrics),
+  };
+}
+
 function withholdDefaultedGrowth(metrics) {
   if (!metrics || typeof metrics !== 'object') return metrics;
-  const assumptions = metrics.assumptionCoverage?.assumptions || {};
-  const appreciationSupplied = suppliedSource(assumptions.expectedAppreciation);
-  const holdingSupplied = suppliedSource(assumptions.holdingPeriod);
+  const { appreciationSupplied, holdingSupplied } = growthInputsSupplied(metrics);
   if (appreciationSupplied && holdingSupplied) {
-    return {
+    return withObservedGrowth(metrics, {
       ...metrics,
       growthEvidence: {
         presented: true,
         evidenceClass: 'ASSUMPTION',
         notFact: true,
-        reason: 'Appreciation and holding period were supplied. The resulting future value is a scenario assumption, not an observed fact.',
+        reason: 'Appreciation and holding period were supplied. The resulting future value is a scenario assumption, not observed historical performance.',
       },
-    };
+    });
   }
-  return {
+  return withObservedGrowth(metrics, {
     ...metrics,
     futureValue: null,
     equityGain: null,
@@ -37,7 +80,7 @@ function withholdDefaultedGrowth(metrics) {
       notFact: true,
       reason: 'Price growth is not decision evidence because appreciation or holding period was not supplied. Defaults of 0% and 5 years are not facts.',
     },
-  };
+  });
 }
 
 function labelScenarioBlock(scenarios) {
@@ -73,8 +116,29 @@ function withholdScenarioGrowth(row, { appreciationSupplied, holdingSupplied }) 
   return next;
 }
 
+function presentInvestmentGrowth(investment) {
+  if (!investment || typeof investment !== 'object' || investment.partial) return investment;
+  const next = { ...investment };
+  if (next.metrics) next.metrics = withholdDefaultedGrowth(next.metrics);
+  if (next.scenarios) {
+    const flags = growthInputsSupplied(next.metrics);
+    const scenarios = { ...next.scenarios };
+    if (scenarios.available !== false) {
+      ['conservative', 'base', 'optimistic'].forEach((key) => {
+        if (scenarios[key] && typeof scenarios[key] === 'object') {
+          scenarios[key] = withholdScenarioGrowth(scenarios[key], flags);
+        }
+      });
+    }
+    next.scenarios = labelScenarioBlock(scenarios);
+  }
+  return next;
+}
+
 module.exports = {
   withholdDefaultedGrowth,
   labelScenarioBlock,
   withholdScenarioGrowth,
+  growthInputsSupplied,
+  presentInvestmentGrowth,
 };

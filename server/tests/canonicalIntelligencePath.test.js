@@ -120,6 +120,12 @@ async function runCanonical(property, extra = {}) {
       skipListedBuilding: extra.skipListedBuilding !== false,
       skipConservationArea: extra.skipConservationArea !== false,
       skipArticle4: extra.skipArticle4 !== false,
+      // Isolate from live HMLR/Postgres official-sales + comparable assessment.
+      skipOfficialSales: true,
+      skipComparableSoldEvidence: true,
+      // Isolate from live flood/EPB providers (unrelated to this suite's assertions).
+      skipFlood: true,
+      skipEpb: true,
       asOf: extra.asOf || ASOF,
       providerCallLog,
       deps: wired.deps,

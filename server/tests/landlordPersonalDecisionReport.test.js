@@ -125,6 +125,8 @@ async function analyse(body = {}, listingOverrides = {}) {
       skipListedBuilding: true,
       skipConservationArea: true,
       skipArticle4: true,
+      // Isolate from live HMLR/Postgres comparable assessment (~22s/assemble).
+      skipComparableSoldEvidence: true,
       asOf: ASOF,
       ...parsed.options,
       deps: deps(),
